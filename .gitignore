@@ -1,0 +1,7 @@
+results/
+*.docx
+*.tsv
+*.csv
+!inst/extdata/**
+.Rproj.user/
+__pycache__/
