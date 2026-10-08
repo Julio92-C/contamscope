@@ -52,3 +52,21 @@ test_that("auto chooses combined when DNA concentration is available", {
   p <- cs_filter(cs_read(fx_config(list(amp), list(filter = list(decontam = list(method = "auto"))))))
   expect_equal(p$filtered$amp$method, "combined")
 })
+
+test_that("precomputed method without a decontaminated table stops with a clear message", {
+  p <- cs_read(fx_config(list(amp), list(filter = list(decontam = list(method = "precomputed")))))
+  attr(p$tables$amp, "decontaminated") <- NULL
+  expect_error(cs_filter(p), "decontaminated table")
+})
+
+test_that("auto ignores zero DNA concentrations when choosing the method", {
+  p <- cs_read(fx_config(list(amp), list(filter = list(decontam = list(method = "auto")))))
+  p$samples$dna_conc[!is.na(p$samples$group)] <- 0
+  expect_equal(cs_filter(p)$filtered$amp$method, "prevalence")
+})
+
+test_that("prevalence decontam without negative control libraries stops", {
+  p <- cs_read(fx_config(list(amp), list(filter = list(decontam = list(method = "prevalence")))))
+  p$samples$is_control <- FALSE
+  expect_error(cs_filter(p), "no negative control")
+})

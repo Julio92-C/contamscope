@@ -34,10 +34,11 @@ cs_decontam_flags <- function(mat, is_control, conc = NULL, method = c("prevalen
   min_taxon <- function(t) { t$counts[t$counts < f$min_reads_taxon] <- 0; cs_rows(t, rowSums(t$counts) > 0) }
   rm_genera <- function(t) cs_rows(t, !(t$lineage$genus %in% unlist(f$remove_genera)))
   method <- dc$method
-  if (method == "auto") method <- if (sum(!is.na(m$dna_conc[!is.na(m$group)])) >= 3) "combined" else "prevalence"
+  if (method == "auto") method <- if (sum(!is.na(m$dna_conc[!is.na(m$group)]) & m$dna_conc[!is.na(m$group)] > 0) >= 3) "combined" else "prevalence"
   flags <- NULL; removed <- character(0)
   if (method == "precomputed") {
     dec <- attr(tab, "decontaminated")
+    if (is.null(dec)) stop(id, ": decontam method 'precomputed' needs a decontaminated table (adapter option decontaminated: true)", call. = FALSE)
     a <- prok(dec); b <- min_taxon(a); filt <- rm_genera(b)
     steps <- c(`decontam (precomputed)` = .tissue_reads(tab, tissue) - .tissue_reads(dec, tissue),
                `non-bacterial / unassigned` = .tissue_reads(dec, tissue) - .tissue_reads(a, tissue),
@@ -49,16 +50,20 @@ cs_decontam_flags <- function(mat, is_control, conc = NULL, method = c("prevalen
       dlibs <- if (identical(dc$libraries, "all")) libs else c(tissue, ctrl)
       is_c <- s$is_control[match(dlibs, s$sample_code)]
       conc <- s$dna_conc[match(dlibs, s$sample_code)]
+      if (!any(is_c)) stop(id, ": no negative control libraries in this output - decontam cannot run", call. = FALSE)
       gflag <- character(0); sflag <- character(0); fl_all <- list()
       for (lv in dc$levels) {
-        fl <- cs_decontam_flags(cs_rank(c2, lv, dlibs), is_c, conc, method, dc$threshold)
+        rk <- cs_rank(c2, lv, dlibs)
+        if (nrow(rk) == 0) next
+        fl <- cs_decontam_flags(rk, is_c, conc, method, dc$threshold)
         fl$level <- lv
         fl_all[[lv]] <- fl
         if (lv == "genus") gflag <- fl$taxon[fl$contaminant] else sflag <- c(sflag, fl$taxon[fl$contaminant])
       }
       sflag <- setdiff(sflag, c2$lineage$species[c2$lineage$genus %in% gflag])
       filt <- cs_rows(c2, !(c2$lineage$genus %in% gflag | c2$lineage$species %in% sflag))
-      flags <- do.call(rbind, fl_all); rownames(flags) <- NULL
+      flags <- if (length(fl_all)) do.call(rbind, fl_all) else NULL
+      if (!is.null(flags)) rownames(flags) <- NULL
       removed <- c(gflag, sflag)
     }
     steps <- c(`non-bacterial / unassigned` = .tissue_reads(tab, tissue) - .tissue_reads(a, tissue),
@@ -68,7 +73,9 @@ cs_decontam_flags <- function(mat, is_control, conc = NULL, method = c("prevalen
   }
   steps <- c(steps, retained = .tissue_reads(filt, tissue))
   total <- .tissue_reads(tab, tissue)
-  depth <- colSums(filt$counts[, tissue, drop = FALSE])
+  depth <- stats::setNames(numeric(length(tissue)), tissue)
+  have <- intersect(tissue, colnames(filt$counts))
+  depth[have] <- colSums(filt$counts[, have, drop = FALSE])
   list(raw_all = tab, raw = prok(tab), filt = filt, method = method,
        steps = data.frame(step = names(steps), reads = unname(steps), pct = 100 * unname(steps) / max(total, 1),
                           stringsAsFactors = FALSE),
