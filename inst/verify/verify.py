@@ -36,7 +36,8 @@ def check(fid, mine, tol=1e-6):
 
 def load(stem):
     c = pd.read_csv(std / f"{stem}_counts.tsv", sep="\t", index_col=0)
-    lin = pd.read_csv(std / f"{stem}_lineage.tsv", sep="\t", index_col=0, dtype=str)
+    lin = pd.read_csv(std / f"{stem}_lineage.tsv", sep="\t", index_col=0, dtype=str, keep_default_na=False)
+    lin = lin.where(lin != "", None)
     c.columns = [str(x) for x in c.columns]
     return c, lin.reindex(c.index)
 
@@ -77,6 +78,10 @@ for cid, method in P["methods"].items():
         if not gl:
             continue
         check(f"{cid}|{grp}|median_reads", float(depth[gl].median()))
+        if len(gen) == 0:
+            for suffix in ("top_genus", "top_genus_pct"):
+                rows.append({"id": f"{cid}|{grp}|{suffix}", "independent": "", "pipeline": "", "pass": "FALSE"})
+            continue
         mean = rel[gl].mean(axis=1).sort_values(ascending=False, kind="mergesort")
         check(f"{cid}|{grp}|top_genus", mean.index[0])
         check(f"{cid}|{grp}|top_genus_pct", round(100 * float(mean.iloc[0]), 4), 1e-3)

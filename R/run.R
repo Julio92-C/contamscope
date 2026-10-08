@@ -10,15 +10,24 @@ cs_run <- function(config, out_dir = NULL, verify = TRUE, permutations = 999) {
 }
 
 cs_verify <- function(project, dir) {
-  py <- project$config$verify$python %||% (if (nzchar(Sys.which("uv"))) "uv run --with pandas python" else "python")
-  parts <- strsplit(py, " ", fixed = TRUE)[[1]]
+  py <- unlist(project$config$verify$python) %||%
+    (if (nzchar(Sys.which("uv"))) "uv run --with pandas python" else "python")
+  parts <- if (length(py) > 1 || file.exists(py)) as.character(py) else strsplit(py, " ", fixed = TRUE)[[1]]
   script <- system.file("verify", "verify.py", package = "contamscope", mustWork = TRUE)
   res <- file.path(dir, "verify_results.csv")
   if (file.exists(res)) file.remove(res)
-  log <- suppressWarnings(system2(parts[1], c(parts[-1], shQuote(script), shQuote(dir)), stdout = TRUE, stderr = TRUE))
+  log <- tryCatch(
+    suppressWarnings(system2(parts[1], c(parts[-1], shQuote(script), shQuote(dir)), stdout = TRUE, stderr = TRUE)),
+    error = function(e) conditionMessage(e))
   writeLines(log, file.path(dir, "verify_log.txt"))
   if (!file.exists(res)) {
-    warning("cs_verify: the verification did not run (see verify_log.txt)", call. = FALSE)
+    fpath <- file.path(dir, "findings.json")
+    fj <- jsonlite::read_json(fpath)
+    for (i in seq_along(fj)) fj[[i]]["verified"] <- list(NULL)
+    jsonlite::write_json(fj, fpath, auto_unbox = TRUE, pretty = TRUE, digits = NA, na = "null")
+    last <- utils::tail(log[nzchar(log)], 1)
+    warning("cs_verify: the verification did not run (see verify_log.txt)",
+            if (length(last)) paste0(": ", last), call. = FALSE)
     return(project)
   }
   v <- utils::read.csv(res, stringsAsFactors = FALSE)
