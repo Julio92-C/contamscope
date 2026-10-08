@@ -1,0 +1,54 @@
+.cs_defaults <- function() list(
+  columns = list(), groups = character(0), comparisons = list(), variables = character(0), site = NULL,
+  filter = list(min_reads_taxon = 10, min_lib_reads = 70, remove_genera = character(0),
+                decontam = list(method = "auto", threshold = 0.1, levels = "genus", libraries = "groups")),
+  enrichment_fold = 5, top_n = 10, high_load = 0.1, fold_change = 2, seed = 1,
+  out_dir = "results/contamscope", verify = list())
+
+.DECONTAM_METHODS <- c("auto", "prevalence", "combined", "precomputed", "none")
+
+cs_config <- function(path) {
+  if (!file.exists(path)) stop("cs_config: config file not found: ", path)
+  raw <- yaml::read_yaml(path)
+  miss <- setdiff(c("project", "sample_sheet", "groups", "classifications"), names(raw))
+  if (length(miss)) stop("cs_config: missing required field(s): ", paste(miss, collapse = ", "))
+  cfg <- utils::modifyList(.cs_defaults(), raw)
+  for (k in c("sample_code", "group", "is_control"))
+    if (is.null(cfg$columns[[k]])) stop("cs_config: columns$", k, " is required")
+  cfg$groups <- as.character(unlist(cfg$groups))
+  if (length(cfg$groups) < 2) stop("cs_config: at least two groups are needed")
+  ids <- vapply(cfg$classifications, function(x) as.character(x$id %||% ""), "")
+  if (any(!nzchar(ids))) stop("cs_config: every classification needs an 'id'")
+  if (anyDuplicated(ids)) stop("cs_config: duplicated classification id(s): ", paste(unique(ids[duplicated(ids)]), collapse = ", "))
+  cfg$classifications <- lapply(cfg$classifications, function(x) {
+    for (k in c("platform", "adapter", "path"))
+      if (is.null(x[[k]])) stop("cs_config: classification '", x$id, "' needs '", k, "'")
+    x$classifier <- x$classifier %||% NA_character_
+    x$reference <- x$reference %||% NA_character_
+    x
+  })
+  names(cfg$classifications) <- ids
+  cfg$base_dir <- dirname(normalizePath(path, winslash = "/"))
+  cfg$config_md5 <- unname(tools::md5sum(path))
+  for (id in ids) .decontam_cfg(cfg, id)          # validates every method
+  cfg
+}
+
+cs_path <- function(cfg, p) {
+  if (grepl("^([A-Za-z]:|/|~|\\\\)", p)) p else file.path(cfg$base_dir, p)
+}
+
+.decontam_cfg <- function(cfg, id) {
+  d <- utils::modifyList(cfg$filter$decontam, cfg$classifications[[id]]$decontam %||% list())
+  if (!d$method %in% .DECONTAM_METHODS)
+    stop("cs_config: decontam method '", d$method, "' for ", id, " is not one of ", paste(.DECONTAM_METHODS, collapse = ", "))
+  d$levels <- as.character(unlist(d$levels))
+  d
+}
+
+cs_init <- function(dir = ".", overwrite = FALSE) {
+  dest <- file.path(dir, "contamscope.yml")
+  if (file.exists(dest) && !overwrite) stop("cs_init: ", dest, " exists (use overwrite = TRUE)")
+  file.copy(system.file("config", "contamscope.yml", package = "contamscope", mustWork = TRUE), dest, overwrite = TRUE)
+  invisible(dest)
+}

@@ -1,0 +1,40 @@
+write_cfg <- function(x) { p <- tempfile(fileext = ".yml"); yaml::write_yaml(x, p); p }
+base_cfg <- function() list(project = "p", sample_sheet = "s.tsv", groups = c("A", "B"),
+  columns = list(sample_code = "code", group = "grp", is_control = "ctrl"),
+  classifications = list(list(id = "c1", platform = "P1", adapter = "generic_tsv", path = "c1.tsv")))
+
+test_that("cs_config fills defaults and names classifications", {
+  cfg <- cs_config(write_cfg(base_cfg()))
+  expect_equal(cfg$filter$min_reads_taxon, 10)
+  expect_equal(cfg$filter$decontam$method, "auto")
+  expect_equal(names(cfg$classifications), "c1")
+  expect_true(dir.exists(cfg$base_dir))
+  expect_equal(cs_path(cfg, "x.tsv"), file.path(cfg$base_dir, "x.tsv"))
+  expect_equal(cs_path(cfg, "C:/abs/x.tsv"), "C:/abs/x.tsv")
+})
+
+test_that("cs_config stops on missing or duplicated fields", {
+  x <- base_cfg(); x$groups <- NULL
+  expect_error(cs_config(write_cfg(x)), "groups")
+  x <- base_cfg(); x$columns$is_control <- NULL
+  expect_error(cs_config(write_cfg(x)), "is_control")
+  x <- base_cfg(); x$classifications <- rep(x$classifications, 2)
+  expect_error(cs_config(write_cfg(x)), "duplicated")
+  x <- base_cfg(); x$filter <- list(decontam = list(method = "magic"))
+  expect_error(cs_config(write_cfg(x)), "method")
+})
+
+test_that("a classification can override the decontam settings", {
+  x <- base_cfg(); x$classifications[[1]]$decontam <- list(method = "precomputed")
+  cfg <- cs_config(write_cfg(x))
+  expect_equal(.decontam_cfg(cfg, "c1")$method, "precomputed")
+  expect_equal(.decontam_cfg(cfg, "c1")$threshold, 0.1)
+})
+
+test_that("cs_init writes the template and refuses to overwrite", {
+  d <- tempfile(); dir.create(d)
+  p <- cs_init(d)
+  expect_true(file.exists(p))
+  expect_no_error(yaml::read_yaml(p))
+  expect_error(cs_init(d), "exists")
+})

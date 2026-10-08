@@ -1,0 +1,46 @@
+# contamscope configuration — paths are relative to this file unless absolute.
+project: my_project
+sample_sheet: metadata.tsv            # one row per library, tab-separated
+
+columns:                              # sample-sheet column names
+  sample_code: sample_code            # required: matches the column names of the count tables
+  group: group                        # required: values listed under 'groups' (others are ignored)
+  is_control: is_control              # required: TRUE/FALSE, yes/no or 1/0
+  patient: patient                    # optional: per-patient checks
+  batch: batch                        # optional: batch checks
+  run: run                            # optional: sequencing run
+  control_type: control_type          # optional: shown with each control
+  dna_conc: dna_conc                  # optional: enables decontam's combined method
+  site: site                          # optional: proximal/distal check (see 'site')
+
+groups: [Normal, Low Grade, High Grade, Cancer]   # in biological order; the first is the reference group
+
+comparisons: []                       # e.g. - {id: outcome, column: Outcome, levels: [Progressive, Regressive],
+                                      #          subset_group: High Grade, matched_normal: true}
+variables: []                         # extra sample-sheet columns for the variance screen, e.g. [sex, smoking]
+site: null                            # e.g. {proximal: [Trachea, Main carina]}
+
+classifications:                      # the first classification of each platform is its principal one
+  - {id: V3V4_dada2_ref1, platform: V3/V4, adapter: ampliseq_dada2, path: ampliseq_results,
+     classifier: DADA2, reference: ref1}
+  # adapters: generic_tsv (path + optional lineage), biom (JSON BIOM 1.0), ampliseq_dada2,
+  #           ampliseq_kraken2 (taxonomy: glob), wf16s (abundance_table_species.tsv or its run folder)
+  # per-classification options: taxonomy, asv_table, decontaminated: true, decontam: {method: precomputed}
+
+filter:
+  min_reads_taxon: 10                 # taxon counts below this in a library are set to zero
+  min_lib_reads: 70                   # libraries below this after filtering leave the analysis
+  remove_genera: []                   # e.g. [Bradyrhizobium]
+  decontam:
+    method: auto                      # auto | prevalence | combined | precomputed | none
+    threshold: 0.1
+    levels: [genus]                   # genus and/or species
+    libraries: groups                 # groups (grouped tissue + controls) or all (every sample-sheet library)
+
+enrichment_fold: 5                    # tissue-enriched: group mean >= fold x control mean
+top_n: 10
+high_load: 0.1                        # a library carries a 'high load' of a genus above this share
+fold_change: 2                        # change between groups counted as a finding
+seed: 1
+out_dir: results/contamscope
+verify: {}                            # e.g. {python: "uv run --with pandas python"}
