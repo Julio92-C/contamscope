@@ -13,6 +13,7 @@ cs_config <- function(path) {
   miss <- setdiff(c("project", "sample_sheet", "groups", "classifications"), names(raw))
   if (length(miss)) stop("cs_config: missing required field(s): ", paste(miss, collapse = ", "))
   cfg <- utils::modifyList(.cs_defaults(), raw)
+  if (!is.null(raw$comparisons)) cfg$comparisons <- raw$comparisons   # modifyList drops unnamed (list-of-lists) values
   for (k in c("sample_code", "group", "is_control"))
     if (is.null(cfg$columns[[k]])) stop("cs_config: columns$", k, " is required")
   cfg$groups <- as.character(unlist(cfg$groups))
