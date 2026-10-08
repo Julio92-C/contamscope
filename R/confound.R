@@ -13,11 +13,13 @@
   pg <- pat_val(ing); pr <- pat_val(inr)
   holds_pp <- if (is.na(pg) || is.na(pr)) NA else rule(pg, pr)
   sig <- if (st$type == "subset") as.numeric(x[ing] > cfg$high_load) * x[ing] else x[ing]
-  tp <- if (all(is.na(pat[ing])) || sum(sig) == 0) NULL else sort(tapply(sig, pat[ing], sum), decreasing = TRUE)
-  tb <- if (all(is.na(bat[ing])) || sum(sig) == 0) NULL else sort(tapply(sig, bat[ing], sum), decreasing = TRUE)
-  top_patient_share <- if (is.null(tp)) NA_real_ else unname(tp[1] / sum(sig))
-  tb_sig <- if (is.null(tb)) NA_real_ else unname(tb[1] / sum(sig))
-  tb_lib <- if (is.null(tb)) NA_real_ else mean(bat[ing] == names(tb)[1], na.rm = TRUE)
+  kp <- !is.na(pat[ing]); kb <- !is.na(bat[ing])
+  sig_p <- sum(sig[kp]); sig_b <- sum(sig[kb])
+  tp <- if (!any(kp) || sig_p == 0) NULL else sort(tapply(sig[kp], pat[ing][kp], sum), decreasing = TRUE)
+  tb <- if (!any(kb) || sig_b == 0) NULL else sort(tapply(sig[kb], bat[ing][kb], sum), decreasing = TRUE)
+  top_patient_share <- if (is.null(tp)) NA_real_ else unname(tp[1] / sig_p)
+  tb_sig <- if (is.null(tb)) NA_real_ else unname(tb[1] / sig_b)
+  tb_lib <- if (is.null(tb)) NA_real_ else mean(bat[ing][kb] == names(tb)[1])
   data.frame(statement = st$statement, type = st$type, genus = st$genus, group = st$group,
     library_level = lib_val(ing), patient_level = pg, holds_per_patient = holds_pp,
     top_patient = if (is.null(tp)) NA_character_ else names(tp)[1], top_patient_share = top_patient_share,
@@ -30,7 +32,7 @@
 cs_confound <- function(project, permutations = 999) {
   cfg <- project$config; s <- project$samples
   vars <- intersect(c("group", "batch", "run", "patient", unlist(cfg$variables)), names(s))
-  var_rows <- list()
+  var_rows <- list(); notes <- character()
   for (id in names(project$summary)) {
     smi <- project$summary[[id]]; a <- smi$libs
     D <- as.matrix(vegan::vegdist(t(smi$rel), method = "bray"))
@@ -41,7 +43,12 @@ cs_confound <- function(project, permutations = 999) {
       if (sum(ok) < 5 || length(unique(val[ok])) < 2) next
       dat <- data.frame(x = if (is.numeric(val)) val[ok] else factor(val[ok]))
       set.seed(cfg$seed)
-      fit <- vegan::adonis2(stats::as.dist(D[ok, ok]) ~ x, data = dat, permutations = permutations)
+      fit <- tryCatch(vegan::adonis2(stats::as.dist(D[ok, ok]) ~ x, data = dat, permutations = permutations),
+                      error = function(e) {
+                        notes <<- c(notes, sprintf("%s: variance screen skipped %s (%s)", id, v, conditionMessage(e)))
+                        NULL
+                      })
+      if (is.null(fit)) next
       var_rows[[length(var_rows) + 1]] <- data.frame(classification = id, variable = v, n = sum(ok),
                                                      r2 = fit$R2[1], p = fit$`Pr(>F)`[1])
     }
@@ -61,13 +68,16 @@ cs_confound <- function(project, permutations = 999) {
       smi <- project$summary[[id]]; cl <- project$decontam$classes
       te <- intersect(cl$genus[cl$classification == id & cl$class == "tissue-enriched"], rownames(smi$rel))
       x <- colSums(smi$rel[te, , drop = FALSE])
-      prox <- s$site[match(smi$libs, s$sample_code)] %in% unlist(cfg$site$proximal)
+      st_ <- s$site[match(smi$libs, s$sample_code)]
+      known <- !is.na(st_)
+      prox <- known & st_ %in% unlist(cfg$site$proximal)
+      dist <- known & !(st_ %in% unlist(cfg$site$proximal))
       for (g in cfg$groups) {
         w <- smi$grp %in% g
-        if (sum(w & prox) < 3 || sum(w & !prox) < 3) next
+        if (sum(w & prox) < 3 || sum(w & dist) < 3) next
         rows[[length(rows) + 1]] <- data.frame(classification = id, group = g, proximal_n = sum(w & prox),
-          distal_n = sum(w & !prox), proximal_mean = mean(x[w & prox]), distal_mean = mean(x[w & !prox]),
-          p = suppressWarnings(stats::wilcox.test(x[w & prox], x[w & !prox])$p.value))
+          distal_n = sum(w & dist), proximal_mean = mean(x[w & prox]), distal_mean = mean(x[w & dist]),
+          p = suppressWarnings(stats::wilcox.test(x[w & prox], x[w & dist])$p.value))
       }
     }
     if (length(rows)) site <- do.call(rbind, rows)
@@ -76,6 +86,6 @@ cs_confound <- function(project, permutations = 999) {
   if (!is.null(per_patient)) per_patient <- per_patient[, c("statement", "type", "genus", "group", "classification",
                                                             setdiff(names(per_patient), c("statement", "type", "genus", "group", "classification")))]
   project$confound <- list(variance = if (length(var_rows)) do.call(rbind, var_rows) else NULL,
-                           per_patient = per_patient, site = site)
+                           per_patient = per_patient, site = site, notes = notes)
   project
 }
