@@ -12,6 +12,9 @@ cs_sample_sheet <- function(cfg) {
   s <- data.frame(sample_code = as.character(pick("sample_code")), stringsAsFactors = FALSE)
   s$is_control <- toupper(trimws(as.character(pick("is_control")))) %in% c("TRUE", "T", "YES", "Y", "1")
   g <- as.character(pick("group"))
+  odd <- g[!is.na(g) & !g %in% cfg$groups & !s$is_control]
+  if (length(odd)) attr(s, "notes") <- sprintf("%d sample-sheet libraries have a group not listed under groups: %s",
+                                               length(odd), paste(utils::head(sort(unique(odd)), 5), collapse = ", "))
   g[!g %in% cfg$groups | s$is_control] <- NA
   s$group <- factor(g, levels = cfg$groups)
   for (k in .STD_COLS) { v <- pick(k); s[[k]] <- if (is.null(v)) NA_character_ else as.character(v) }
@@ -20,7 +23,9 @@ cs_sample_sheet <- function(cfg) {
   dup <- unique(s$sample_code[duplicated(s$sample_code)])
   if (length(dup)) stop("sample sheet: duplicated sample codes: ", paste(utils::head(dup, 5), collapse = ", "))
   extra <- x[, setdiff(names(x), c(unlist(col), names(s))), drop = FALSE]
-  cbind(s, extra)
+  out <- cbind(s, extra)
+  attr(out, "notes") <- attr(s, "notes")
+  out
 }
 
 .align_samples <- function(tab, samples, id) {
@@ -43,7 +48,8 @@ cs_read <- function(config) {
   cfg <- if (is.character(config)) cs_config(config) else config
   samples <- cs_sample_sheet(cfg)
   ad <- cs_adapters()
-  tables <- list(); pending <- character(0); notes <- character(0)
+  tables <- list(); pending <- character(0); notes <- attr(samples, "notes") %||% character(0)
+  attr(samples, "notes") <- NULL
   for (x in cfg$classifications) {
     if (!x$adapter %in% names(ad))
       stop("cs_read: unknown adapter '", x$adapter, "' for ", x$id, " (known: ", paste(names(ad), collapse = ", "), ")")

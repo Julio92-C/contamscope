@@ -3,6 +3,17 @@ cs_check <- function(project) {
   errs <- character(0); warns <- character(0)
   for (g in cfg$groups) if (!any(s$group %in% g)) errs <- c(errs, sprintf("group '%s' has no library in the sample sheet", g))
   if (!any(s$is_control)) errs <- c(errs, "no negative controls in the sample sheet (columns$is_control)")
+  sheet <- cs_path(cfg, cfg$sample_sheet)
+  for (cp in cfg$comparisons) {
+    if (!is.null(cp$column) && !cp$column %in% names(s))
+      errs <- c(errs, sprintf("comparison '%s': column '%s' not found in the sample sheet %s", cp$id, cp$column, sheet))
+    for (g in setdiff(as.character(unlist(cp$subset_group)), cfg$groups))
+      errs <- c(errs, sprintf("comparison '%s': subset_group '%s' is not one of the groups (%s)", cp$id, g, paste(cfg$groups, collapse = ", ")))
+  }
+  for (v in setdiff(as.character(unlist(cfg$variables)), names(s)))
+    errs <- c(errs, sprintf("variable '%s' not found in the sample sheet %s", v, sheet))
+  if (!is.null(cfg$site) && is.null(cfg$columns$site))
+    errs <- c(errs, sprintf("site is set but columns$site names no column of the sample sheet %s", sheet))
   for (id in names(project$tables)) {
     tab <- project$tables[[id]]
     if (!any(tab$lineage$domain %in% c("Bacteria", "Archaea"))) {

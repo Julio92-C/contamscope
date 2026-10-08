@@ -5,6 +5,7 @@
   enrichment_fold = 5, top_n = 10, high_load = 0.1, fold_change = 2, seed = 1,
   out_dir = "results/contamscope", verify = list())
 
+.COMPARISON_KEYS <- c("id", "column", "levels", "subset_group", "matched_normal")
 .DECONTAM_METHODS <- c("auto", "prevalence", "combined", "precomputed", "none")
 
 cs_config <- function(path) {
@@ -17,6 +18,11 @@ cs_config <- function(path) {
   for (k in c("sample_code", "group", "is_control"))
     if (is.null(cfg$columns[[k]])) stop("cs_config: columns$", k, " is required")
   cfg$groups <- as.character(unlist(cfg$groups))
+  for (cp in cfg$comparisons) {
+    bad <- setdiff(names(cp), .COMPARISON_KEYS)
+    if (length(bad)) stop("cs_config: comparison '", cp$id %||% "?", "' has unknown key(s) ", paste0("'", bad, "'", collapse = ", "),
+                          " (allowed: ", paste(.COMPARISON_KEYS, collapse = ", "), ")")
+  }
   if (length(cfg$groups) < 2) stop("cs_config: at least two groups are needed")
   ids <- vapply(cfg$classifications, function(x) as.character(x$id %||% ""), "")
   if (any(!nzchar(ids))) stop("cs_config: every classification needs an 'id'")
@@ -41,9 +47,15 @@ cs_path <- function(cfg, p) {
 
 .decontam_cfg <- function(cfg, id) {
   d <- utils::modifyList(cfg$filter$decontam, cfg$classifications[[id]][["decontam"]] %||% list())
+  if (is.null(d$method) || length(d$method) != 1 || is.na(d$method) || !nzchar(d$method))
+    stop("cs_config: decontam method for ", id, " is missing or empty (use one of ", paste(.DECONTAM_METHODS, collapse = ", "), ")")
   if (!d$method %in% .DECONTAM_METHODS)
     stop("cs_config: decontam method '", d$method, "' for ", id, " is not one of ", paste(.DECONTAM_METHODS, collapse = ", "))
   d$levels <- as.character(unlist(d$levels))
+  bad <- setdiff(d$levels, CS_RANKS)
+  if (!length(d$levels) || length(bad))
+    stop("cs_config: decontam level(s) for ", id, " must be among ", paste(CS_RANKS, collapse = ", "),
+         if (length(bad)) paste0("; not ", paste0("'", bad, "'", collapse = ", ")) else " (none given)")
   d
 }
 

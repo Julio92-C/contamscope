@@ -45,3 +45,21 @@ test_that("cs_check stops on missing controls, empty taxonomy and precomputed de
   p <- cs_read(fx_config(list(amp), list(filter = list(decontam = list(method = "precomputed")))))
   expect_error(cs_check(p), "precomputed")
 })
+
+test_that("cs_check stops on a comparison column, subset group, variable or site column that does not exist", {
+  cmp <- function(...) list(comparisons = list(c(list(id = "cmp", levels = list("x")), list(...))))
+  expect_error(cs_check(cs_read(fx_config(list(amp), cmp(column = "nope")))), "column 'nope'.*samples.tsv")
+  expect_error(cs_check(cs_read(fx_config(list(amp), cmp(column = "patient", subset_group = "Q")))),
+               "subset_group 'Q'.*groups")
+  expect_error(cs_check(cs_read(fx_config(list(amp), list(variables = list("smoking"))))), "variable 'smoking'.*samples.tsv")
+  expect_error(cs_check(cs_read(fx_config(list(amp), list(site = list(proximal = list("Trachea")))))), "site.*samples.tsv")
+})
+
+test_that("group values that are neither groups nor controls are noted", {
+  sheet <- file.path(fx_dir(), "samples_extra.tsv")
+  writeLines(c("code\tgrp\tctrl", "S1\tN\tFALSE", "S2\tR\tFALSE", "S3\tT\tFALSE", "S4\tQ\tFALSE",
+               "C1\t\tTRUE", "C2\tBlank\tTRUE"), sheet)
+  p <- cs_read(fx_config(list(amp), list(sample_sheet = "samples_extra.tsv",
+    columns = list(patient = NULL, batch = NULL, dna_conc = NULL))))
+  expect_true(any(grepl("2 sample-sheet libraries have a group not listed under groups: Q, R", p$notes, fixed = TRUE)))
+})

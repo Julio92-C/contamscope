@@ -58,3 +58,20 @@ test_that("a comparisons list of several entries survives cs_config", {
   expect_length(cfg$comparisons, 2)
   expect_equal(vapply(cfg$comparisons, function(z) z$id, ""), c("a", "b"))
 })
+
+test_that("decontam levels outside the seven ranks and an empty method stop with a named message", {
+  x <- base_cfg(); x$filter <- list(decontam = list(levels = list("genus", "genera")))
+  expect_error(cs_config(write_cfg(x)), "level.*'genera'")
+  x <- base_cfg(); x$filter <- list(decontam = list(method = ""))
+  expect_error(cs_config(write_cfg(x)), "decontam method.*c1.*missing or empty")
+  x <- base_cfg(); x$classifications[[1]]$decontam <- list(method = NULL)
+  p <- write_cfg(x)
+  writeLines(sub("method: ~", "method:", readLines(p)), p)
+  expect_error(cs_config(p), "decontam method.*c1.*missing or empty")
+})
+
+test_that("an unknown key in a comparison stops and names the key", {
+  x <- base_cfg()
+  x$comparisons <- list(list(id = "a", column = "col_a", levels = list("u", "v"), subset = list(group = "B")))
+  expect_error(cs_config(write_cfg(x)), "comparison 'a'.*'subset'")
+})
