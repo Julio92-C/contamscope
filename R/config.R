@@ -48,6 +48,7 @@ cs_path <- function(cfg, p) {
 
 cs_init <- function(dir = ".", overwrite = FALSE) {
   dest <- file.path(dir, "contamscope.yml")
+  if (!dir.exists(dir)) stop("cs_init: folder not found: ", dir)
   if (file.exists(dest) && !overwrite) stop("cs_init: ", dest, " exists (use overwrite = TRUE)")
   ok <- file.copy(system.file("config", "contamscope.yml", package = "contamscope", mustWork = TRUE), dest, overwrite = TRUE)
   if (!ok) stop("cs_init: could not write ", dest)

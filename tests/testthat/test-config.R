@@ -40,7 +40,7 @@ test_that("cs_init writes the template and refuses to overwrite", {
 })
 
 test_that("cs_init fails clearly when target directory does not exist", {
-  expect_error(cs_init(file.path(tempdir(), "no_such_dir_xyz")), "could not write")
+  expect_error(cs_init(file.path(tempdir(), "no_such_dir_xyz")), "not found|could not write")
 })
 
 test_that("classification with decontaminated option loads correctly", {

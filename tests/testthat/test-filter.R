@@ -70,3 +70,20 @@ test_that("prevalence decontam without negative control libraries stops", {
   p$samples$is_control <- FALSE
   expect_error(cs_filter(p), "no negative control")
 })
+
+test_that("precomputed path tolerates a decontaminated table missing a tissue library", {
+  amp_dec <- list(id = "amp", platform = "P1", adapter = "ampliseq_dada2", path = "amp", decontaminated = TRUE)
+  p <- cs_read(fx_config(list(amp_dec), list(filter = list(decontam = list(method = "precomputed")))))
+  attr(p$tables$amp, "decontaminated") <- cs_cols(attr(p$tables$amp, "decontaminated"),
+                                                  setdiff(colnames(attr(p$tables$amp, "decontaminated")$counts), "S4"))
+  f <- cs_filter(p)$filtered$amp
+  expect_false("S4" %in% f$analysis_libs)
+  expect_equal(sum(f$steps$pct), 100)
+})
+
+test_that("a decontam level with no taxa is skipped", {
+  p <- cs_read(fx_config(list(amp), list(filter = list(remove_genera = list("Staphylococcus"),
+       decontam = list(method = "prevalence", levels = list("genus", "species"))))))
+  f <- cs_filter(p)$filtered$amp
+  expect_equal(unique(f$flags$level), "genus")
+})

@@ -50,7 +50,7 @@ cs_decontam_flags <- function(mat, is_control, conc = NULL, method = c("prevalen
       dlibs <- if (identical(dc$libraries, "all")) libs else c(tissue, ctrl)
       is_c <- s$is_control[match(dlibs, s$sample_code)]
       conc <- s$dna_conc[match(dlibs, s$sample_code)]
-      if (!any(is_c)) stop(id, ": no negative control libraries in this output - decontam cannot run", call. = FALSE)
+      if (!any(is_c, na.rm = TRUE)) stop(id, ": no negative control libraries in this output - decontam cannot run", call. = FALSE)
       gflag <- character(0); sflag <- character(0); fl_all <- list()
       for (lv in dc$levels) {
         rk <- cs_rank(c2, lv, dlibs)
