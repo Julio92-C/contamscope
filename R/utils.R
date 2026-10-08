@@ -33,3 +33,10 @@
   colnames(out) <- ranks
   as.data.frame(out, stringsAsFactors = FALSE)
 }
+
+# Stop plainly when a stage runs before the stage it depends on
+.need <- function(project, what, fn, stage) if (is.null(project[[what]])) stop(fn, " needs ", stage, " first", call. = FALSE)
+
+# A classification without analysis libraries cannot be summarised; cs_decontam and cs_summary stop alike
+.need_libs <- function(fo, id, fn) if (!length(fo$analysis_libs))
+  stop(fn, ": classification '", id, "' has no analysis libraries in any configured group", call. = FALSE)

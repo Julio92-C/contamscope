@@ -46,6 +46,7 @@
 }
 
 cs_robust <- function(project) {
+  .need(project, "summary", "cs_robust", "cs_summary")
   cfg <- project$config; sm <- project$summary; ids <- names(sm)
   plat <- vapply(ids, function(i) as.character(cs_meta(project$tables[[i]], "platform")), "")
   principal <- ids[!duplicated(plat)]

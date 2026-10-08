@@ -34,3 +34,19 @@ test_that("the verification bundle is self-describing and finding ids are unique
   raw <- paste(readLines(file.path(p$out_dir, "findings.json")), collapse = "")
   expect_match(raw, "\"verified\": null")
 })
+
+test_that("each stage stops plainly when the stage it needs has not run", {
+  p <- cs_read(fx_config(list(list(id = "amp", platform = "P1", adapter = "ampliseq_dada2", path = "amp"))))
+  expect_error(cs_decontam(p), "cs_decontam needs cs_filter first", fixed = TRUE)
+  expect_error(cs_summary(p), "cs_summary needs cs_filter first", fixed = TRUE)
+  expect_error(cs_robust(p), "cs_robust needs cs_summary first", fixed = TRUE)
+  expect_error(cs_confound(p), "cs_confound needs cs_summary first", fixed = TRUE)
+  expect_error(cs_confound(toy_project("summary")), "cs_confound needs cs_robust first", fixed = TRUE)
+})
+
+test_that("cs_decontam stops with the cs_summary message when a classification has no analysis libraries", {
+  p <- toy_project("filter")
+  p$filtered$short_A_R1$analysis_libs <- character(0)
+  expect_error(cs_decontam(p), "classification 'short_A_R1' has no analysis libraries in any configured group")
+  expect_error(cs_summary(p), "classification 'short_A_R1' has no analysis libraries in any configured group")
+})

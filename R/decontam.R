@@ -5,10 +5,12 @@
 }
 
 cs_decontam <- function(project, thresholds = c(0.01, 0.1, 0.5)) {
+  .need(project, "filtered", "cs_decontam", "cs_filter")
   s <- project$samples; fold <- project$config$enrichment_fold
   th_rows <- list(); sc_rows <- list(); cl_rows <- list()
   for (id in names(project$filtered)) {
     fo <- project$filtered[[id]]
+    .need_libs(fo, id, "cs_decontam")
     # score exactly what the filter scored: its input table, libraries and levels, with the method it applied
     # (plus prevalence for comparison; with precomputed or none, combined is added when the data allow it)
     inp <- fo$decontam_input

@@ -1,5 +1,6 @@
 .summary_one <- function(project, id) {
   cfg <- project$config; s <- project$samples; fo <- project$filtered[[id]]; N <- cfg$top_n; G <- cfg$groups
+  .need_libs(fo, id, "cs_summary")
   a <- fo$analysis_libs
   grp <- as.character(s$group[match(a, s$sample_code)])
   pat <- s$patient[match(a, s$sample_code)]
@@ -12,7 +13,6 @@
   groups <- list(); by_group <- list(); top <- list(); beneath <- list(); sets <- list(); rs <- list()
   set.seed(cfg$seed)
   gn <- table(factor(grp, levels = G))
-  if (!any(gn > 0)) stop("cs_summary: classification '", id, "' has no analysis libraries in any configured group")
   n_min <- min(gn[gn > 0])
   for (g in G) {
     l <- a[grp %in% g]
@@ -84,6 +84,7 @@
 }
 
 cs_summary <- function(project) {
+  .need(project, "filtered", "cs_summary", "cs_filter")
   ids <- names(project$filtered)
   project$summary <- stats::setNames(lapply(ids, function(id) .summary_one(project, id)), ids)
   project

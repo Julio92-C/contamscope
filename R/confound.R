@@ -30,6 +30,8 @@
 }
 
 cs_confound <- function(project, permutations = 999) {
+  .need(project, "summary", "cs_confound", "cs_summary")
+  .need(project, "robust", "cs_confound", "cs_robust")
   cfg <- project$config; s <- project$samples
   vars <- intersect(c("group", "batch", "run", "patient", unlist(cfg$variables)), names(s))
   var_rows <- list(); notes <- character()
