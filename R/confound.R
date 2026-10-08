@@ -49,8 +49,13 @@ cs_confound <- function(project, permutations = 999) {
                         NULL
                       })
       if (is.null(fit)) next
+      r2 <- fit$R2[1]; pv <- fit$`Pr(>F)`[1]
+      if (!is.finite(r2) || !is.finite(pv)) {
+        notes <- c(notes, sprintf("%s: variance screen skipped %s (non-finite R2 or p)", id, v))
+        next
+      }
       var_rows[[length(var_rows) + 1]] <- data.frame(classification = id, variable = v, n = sum(ok),
-                                                     r2 = fit$R2[1], p = fit$`Pr(>F)`[1])
+                                                     r2 = r2, p = pv)
     }
   }
   grid <- project$robust$grid

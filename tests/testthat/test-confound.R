@@ -36,16 +36,36 @@ test_that("site arms only include libraries with a known site", {
   expect_equal(r$proximal_n + r$distal_n, known)
 })
 
-test_that("top patient share is computed over libraries with a known patient", {
-  p <- toy_project("robust")
-  id <- "short_A_R1"; smi <- p$summary[[id]]
-  hi <- smi$libs[smi$grp %in% "High"]
-  others <- setdiff(hi[p$samples$patient[match(hi, p$samples$sample_code)] != "P01"], NA)
-  p$samples$patient[p$samples$sample_code %in% head(others, ceiling(length(others) / 2))] <- NA
-  pp <- cs_confound(p, permutations = 9)$confound$per_patient
-  h <- pp[pp$type == "subset" & pp$genus == "Haemophilus" & pp$classification == id, ]
-  expect_equal(h$top_patient, "P01")
-  expect_equal(h$top_patient_share, 1)
+test_that("top patient/batch shares use only libraries with a known patient/batch", {
+  p0 <- toy_project("robust"); id <- "short_A_R1"
+  expected <- function(p, key) {
+    smi <- p$summary[[id]]; ing <- smi$grp %in% "High"
+    x <- smi$rel["Haemophilus", ][ing]; lib <- smi$libs[ing]
+    sig <- ifelse(x > p$config$high_load, x, 0)
+    k <- p$samples[[key]][match(lib, p$samples$sample_code)]
+    ok <- !is.na(k)
+    tot <- tapply(sig[ok], k[ok], sum); top <- names(which.max(tot))
+    list(top = top, signal = unname(max(tot) / sum(sig[ok])), lib = mean(k[ok] == top),
+         naive = unname(max(tot) / sum(sig)))
+  }
+  get <- function(p) {
+    pp <- cs_confound(p, permutations = 9)$confound$per_patient
+    pp[pp$type == "subset" & pp$genus == "Haemophilus" & pp$classification == id, ]
+  }
+  # patient: three of P01's signal libraries lose their patient
+  p <- p0; p$samples$patient[p$samples$sample_code %in% c("P01_H_1", "P01_H_2", "P01_H_3")] <- NA
+  e <- expected(p, "patient"); h <- get(p)
+  expect_lt(e$signal, 1 + 1e-12)
+  expect_gt(abs(e$naive - e$signal), 0.1)           # the pre-fix denominator would differ
+  expect_equal(h$top_patient, e$top)
+  expect_equal(h$top_patient_share, e$signal, tolerance = 1e-9)
+  # batch: three signal libraries (all in B3) lose their batch
+  p <- p0; p$samples$batch[p$samples$sample_code %in% c("P01_H_1", "P01_H_4", "P01_H_7")] <- NA
+  e <- expected(p, "batch"); h <- get(p)
+  expect_gt(abs(e$naive - e$signal), 0.1)
+  expect_equal(h$top_batch, e$top)
+  expect_equal(h$top_batch_signal_share, e$signal, tolerance = 1e-9)
+  expect_equal(h$top_batch_library_share, e$lib, tolerance = 1e-9)
 })
 
 test_that("a variable with one library per level does not abort the variance screen", {
@@ -55,4 +75,46 @@ test_that("a variable with one library per level does not abort the variance scr
   expect_no_warning(res <- cs_confound(p, permutations = 9))
   cf <- res$confound
   expect_true(any(grepl("libid", cf$notes)) || "libid" %in% cf$variance$variable)
+})
+
+screen_project <- function() {
+  p <- toy_project("robust")
+  p$samples$libid <- p$samples$sample_code
+  p$config$variables <- c(unlist(p$config$variables), "libid")
+  p
+}
+
+test_that("a failing adonis2 skips exactly that variable and notes it", {
+  p <- screen_project(); real <- vegan::adonis2
+  target <- sort(unique(p$samples$batch))
+  testthat::local_mocked_bindings(
+    adonis2 = function(formula, data, ...) {
+      if (identical(levels(data$x), target)) stop("forced failure")
+      cl <- as.call(c(list(quote(real_adonis2)), as.list(sys.call())[-1])); e <- new.env(parent = parent.frame()); e$real_adonis2 <- real; eval(cl, e)   # keep lazy LHS evaluating in the caller
+    }, .package = "vegan")
+  expect_no_warning(res <- cs_confound(p, permutations = 9))
+  cf <- res$confound
+  for (id in names(p$summary)) {
+    v <- cf$variance$variable[cf$variance$classification == id]
+    expect_false("batch" %in% v)
+    expect_true(all(c("group", "patient", "sex", "smoking") %in% v))
+  }
+  expect_true(any(grepl("short_A_R1", cf$notes) & grepl("batch", cf$notes) & grepl("forced failure", cf$notes)))
+})
+
+test_that("a non-finite R2 or p from adonis2 is skipped with a note", {
+  p <- screen_project(); real <- vegan::adonis2
+  target <- sort(unique(p$samples$batch))
+  testthat::local_mocked_bindings(
+    adonis2 = function(formula, data, ...) {
+      cl <- as.call(c(list(quote(real_adonis2)), as.list(sys.call())[-1])); e <- new.env(parent = parent.frame()); e$real_adonis2 <- real; fit <- eval(cl, e)   # keep lazy LHS evaluating in the caller
+      if (identical(levels(data$x), target)) fit$R2[1] <- NaN
+      fit
+    }, .package = "vegan")
+  expect_no_warning(res <- cs_confound(p, permutations = 9))
+  cf <- res$confound
+  expect_false("batch" %in% cf$variance$variable)
+  expect_true("group" %in% cf$variance$variable)
+  expect_true(any(grepl("short_A_R1", cf$notes) & grepl("batch", cf$notes) & grepl("non-finite", cf$notes)))
+  expect_true(all(is.finite(cf$variance$r2) & is.finite(cf$variance$p)))
 })
