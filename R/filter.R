@@ -1,3 +1,6 @@
+# decontam's combined method needs a positive DNA concentration for at least 3 non-control libraries
+.can_combine <- function(conc, is_control) sum(!is_control & !is.na(conc) & conc > 0) >= 3
+
 # decontam on a taxa x libraries matrix. Prevalence uses every library; frequency uses the tissue
 # libraries with a DNA concentration; "combined" joins the two p-values with Fisher's method.
 cs_decontam_flags <- function(mat, is_control, conc = NULL, method = c("prevalence", "combined"), threshold = 0.1) {
@@ -8,8 +11,8 @@ cs_decontam_flags <- function(mat, is_control, conc = NULL, method = c("prevalen
                                                      threshold = threshold)$p)
   p_freq <- rep(NA_real_, nrow(mat))
   if (method == "combined") {
+    if (!.can_combine(conc, is_control)) stop("cs_decontam_flags: the combined method needs a DNA concentration for at least 3 tissue libraries")
     use <- !is_control & !is.na(conc) & conc > 0
-    if (sum(use) < 3) stop("cs_decontam_flags: the combined method needs a DNA concentration for at least 3 tissue libraries")
     sub <- mat[, use, drop = FALSE]
     ok <- rowSums(sub) > 0
     if (any(ok)) p_freq[ok] <- suppressWarnings(decontam::isContaminant(t(sub[ok, , drop = FALSE]), conc = conc[use],
@@ -33,8 +36,11 @@ cs_decontam_flags <- function(mat, is_control, conc = NULL, method = c("prevalen
   prok <- function(t) cs_rows(t, t$lineage$domain %in% c("Bacteria", "Archaea"))
   min_taxon <- function(t) { t$counts[t$counts < f$min_reads_taxon] <- 0; cs_rows(t, rowSums(t$counts) > 0) }
   rm_genera <- function(t) cs_rows(t, !(t$lineage$genus %in% unlist(f$remove_genera)))
+  dlibs <- if (identical(dc$libraries, "all")) libs else c(tissue, ctrl)
+  is_c <- s$is_control[match(dlibs, s$sample_code)]
+  conc <- s$dna_conc[match(dlibs, s$sample_code)]
   method <- dc$method
-  if (method == "auto") method <- if (sum(!is.na(m$dna_conc[!is.na(m$group)]) & m$dna_conc[!is.na(m$group)] > 0) >= 3) "combined" else "prevalence"
+  if (method == "auto") method <- if (.can_combine(conc, is_c)) "combined" else "prevalence"
   flags <- NULL; removed <- character(0)
   if (method == "precomputed") {
     dec <- attr(tab, "decontaminated")
@@ -47,9 +53,6 @@ cs_decontam_flags <- function(mat, is_control, conc = NULL, method = c("prevalen
   } else {
     a <- prok(tab); b <- min_taxon(a); c2 <- rm_genera(b); filt <- c2
     if (method %in% c("prevalence", "combined")) {
-      dlibs <- if (identical(dc$libraries, "all")) libs else c(tissue, ctrl)
-      is_c <- s$is_control[match(dlibs, s$sample_code)]
-      conc <- s$dna_conc[match(dlibs, s$sample_code)]
       if (!any(is_c, na.rm = TRUE)) stop(id, ": no negative control libraries in this output - decontam cannot run", call. = FALSE)
       gflag <- character(0); sflag <- character(0); fl_all <- list()
       for (lv in dc$levels) {

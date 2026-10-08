@@ -14,7 +14,7 @@ cs_decontam <- function(project, thresholds = c(0.01, 0.1, 0.5)) {
     conc <- s$dna_conc[match(libs, s$sample_code)]
     g <- cs_rank(fo$raw, "genus", libs)
     share <- rowSums(g[, fo$tissue, drop = FALSE]) / max(sum(g[, fo$tissue]), 1)
-    can_comb <- sum(!is.na(conc[!is_c])) >= 3
+    can_comb <- .can_combine(conc, is_c)
     prev <- cs_decontam_flags(g, is_c, method = "prevalence")
     comb <- if (can_comb) cs_decontam_flags(g, is_c, conc, method = "combined") else NULL
     for (me in c("prevalence", if (can_comb) "combined")) {

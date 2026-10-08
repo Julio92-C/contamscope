@@ -87,3 +87,14 @@ test_that("a decontam level with no taxa is skipped", {
   f <- cs_filter(p)$filtered$amp
   expect_equal(unique(f$flags$level), "genus")
 })
+
+test_that("auto and cs_decontam agree that two positive DNA concentrations are too few for combined", {
+  p <- cs_read(fx_config(list(amp), list(filter = list(decontam = list(method = "auto")))))
+  p$samples$dna_conc[match(c("S1", "S2", "S3", "S4"), p$samples$sample_code)] <- c(0, 0, 5, 6)
+  p <- cs_filter(p)
+  expect_equal(p$filtered$amp$method, "prevalence")
+  expect_no_error(d <- cs_decontam(p))
+  expect_equal(unique(d$decontam$thresholds$method), "prevalence")
+  expect_false(.can_combine(c(0, 0, 5, 6, NA), c(FALSE, FALSE, FALSE, FALSE, TRUE)))
+  expect_true(.can_combine(c(1, 0, 5, 6, 9), c(FALSE, FALSE, FALSE, FALSE, TRUE)))
+})
