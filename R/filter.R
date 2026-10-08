@@ -3,20 +3,30 @@
 
 # decontam on a taxa x libraries matrix. Prevalence uses every library; frequency uses the tissue
 # libraries with a DNA concentration; "combined" joins the two p-values with Fisher's method.
+# decontam::isContaminant subsets the table with seqtab[batch == bat, ] (no drop = FALSE), so a table with a
+# single taxon collapses to a vector and apply() fails. An all-zero padding column keeps the table 2-D without
+# changing library totals (frequency) or any other taxon's presence (prevalence); its row is dropped.
+.is_contaminant <- function(counts, ...) {
+  if (nrow(counts) == 0) return(numeric(0))
+  lib_by_taxon <- t(counts)
+  if (ncol(lib_by_taxon) == 1) lib_by_taxon <- cbind(lib_by_taxon, pad = 0)
+  decontam::isContaminant(lib_by_taxon, ...)$p[seq_len(nrow(counts))]
+}
+
 cs_decontam_flags <- function(mat, is_control, conc = NULL, method = c("prevalence", "combined"), threshold = 0.1) {
   method <- match.arg(method)
   keep <- rowSums(mat) > 0
   mat <- mat[keep, , drop = FALSE]
-  p_prev <- suppressWarnings(decontam::isContaminant(t(mat), neg = is_control, method = "prevalence",
-                                                     threshold = threshold)$p)
+  p_prev <- suppressWarnings(.is_contaminant(mat, neg = is_control, method = "prevalence",
+                                                  threshold = threshold))
   p_freq <- rep(NA_real_, nrow(mat))
   if (method == "combined") {
     if (!.can_combine(conc, is_control)) stop("cs_decontam_flags: the combined method needs a DNA concentration for at least 3 tissue libraries")
     use <- !is_control & !is.na(conc) & conc > 0
     sub <- mat[, use, drop = FALSE]
     ok <- rowSums(sub) > 0
-    if (any(ok)) p_freq[ok] <- suppressWarnings(decontam::isContaminant(t(sub[ok, , drop = FALSE]), conc = conc[use],
-                                                                       method = "frequency", threshold = threshold)$p)
+    if (any(ok)) p_freq[ok] <- suppressWarnings(.is_contaminant(sub[ok, , drop = FALSE], conc = conc[use],
+                                                                    method = "frequency", threshold = threshold))
   }
   p <- ifelse(is.na(p_freq), p_prev, ifelse(is.na(p_prev), p_freq,
               stats::pchisq(-2 * log(p_prev * p_freq), df = 4, lower.tail = FALSE)))

@@ -113,3 +113,20 @@ test_that("reads of libraries below depth are their own step and retained counts
     expect_equal(sum(f$steps$pct), 100, info = m)
   }
 })
+
+test_that("a level with a single taxon is scored without error", {
+  x <- synthetic()
+  one <- x$m["Contam", , drop = FALSE]
+  prev <- cs_decontam_flags(one, x$ctrl, method = "prevalence", threshold = 0.5)
+  expect_equal(nrow(prev), 1)
+  expect_equal(prev$taxon, "Contam")
+  expect_true(all(c("p_prevalence", "p_frequency", "p", "contaminant", "prev_control", "prev_tissue") %in% names(prev)))
+  expect_false(is.na(prev$p_prevalence))
+  comb <- cs_decontam_flags(one, x$ctrl, x$conc, method = "combined", threshold = 0.1)
+  expect_equal(nrow(comb), 1)
+  expect_false(is.na(comb$p_frequency))
+  expect_false(is.na(comb$p))
+  expect_type(comb$contaminant, "logical")
+  none <- cs_decontam_flags(x$m[0, , drop = FALSE], x$ctrl, method = "prevalence")
+  expect_equal(nrow(none), 0)
+})
