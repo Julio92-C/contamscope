@@ -39,7 +39,7 @@ cs_path <- function(cfg, p) {
 }
 
 .decontam_cfg <- function(cfg, id) {
-  d <- utils::modifyList(cfg$filter$decontam, cfg$classifications[[id]]$decontam %||% list())
+  d <- utils::modifyList(cfg$filter$decontam, cfg$classifications[[id]][["decontam"]] %||% list())
   if (!d$method %in% .DECONTAM_METHODS)
     stop("cs_config: decontam method '", d$method, "' for ", id, " is not one of ", paste(.DECONTAM_METHODS, collapse = ", "))
   d$levels <- as.character(unlist(d$levels))
@@ -49,6 +49,7 @@ cs_path <- function(cfg, p) {
 cs_init <- function(dir = ".", overwrite = FALSE) {
   dest <- file.path(dir, "contamscope.yml")
   if (file.exists(dest) && !overwrite) stop("cs_init: ", dest, " exists (use overwrite = TRUE)")
-  file.copy(system.file("config", "contamscope.yml", package = "contamscope", mustWork = TRUE), dest, overwrite = TRUE)
+  ok <- file.copy(system.file("config", "contamscope.yml", package = "contamscope", mustWork = TRUE), dest, overwrite = TRUE)
+  if (!ok) stop("cs_init: could not write ", dest)
   invisible(dest)
 }

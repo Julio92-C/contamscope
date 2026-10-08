@@ -38,3 +38,14 @@ test_that("cs_init writes the template and refuses to overwrite", {
   expect_no_error(yaml::read_yaml(p))
   expect_error(cs_init(d), "exists")
 })
+
+test_that("cs_init fails clearly when target directory does not exist", {
+  expect_error(cs_init(file.path(tempdir(), "no_such_dir_xyz")), "could not write")
+})
+
+test_that("classification with decontaminated option loads correctly", {
+  x <- base_cfg()
+  x$classifications[[1]]$decontaminated <- TRUE
+  cfg <- cs_config(write_cfg(x))
+  expect_equal(.decontam_cfg(cfg, "c1")$method, "auto")
+})
