@@ -26,6 +26,22 @@ cs_decontam_flags <- function(mat, is_control, conc = NULL, method = c("prevalen
              prev_tissue = rowSums(mat[, !is_control, drop = FALSE] > 0), stringsAsFactors = FALSE)
 }
 
+# Scores every configured level of a decontam input (the table and libraries the filter scores) with one method
+.decontam_score <- function(inp, method) {
+  out <- list()
+  for (lv in inp$levels) {
+    rk <- cs_rank(inp$table, lv, inp$libs)
+    if (nrow(rk) == 0) next
+    fl <- cs_decontam_flags(rk, inp$is_control, inp$conc, method, inp$threshold)
+    fl$level <- lv
+    out[[lv]] <- fl
+  }
+  if (!length(out)) return(NULL)
+  fl <- do.call(rbind, out)
+  rownames(fl) <- NULL
+  fl
+}
+
 .tissue_reads <- function(tab, tissue) sum(tab$counts[, intersect(tissue, colnames(tab$counts)), drop = FALSE])
 
 .filter_one <- function(tab, s, cfg) {
@@ -42,6 +58,9 @@ cs_decontam_flags <- function(mat, is_control, conc = NULL, method = c("prevalen
   method <- dc$method
   if (method == "auto") method <- if (.can_combine(conc, is_c)) "combined" else "prevalence"
   flags <- NULL; removed <- character(0)
+  # what decontam scores: the table after the read minimum and removed genera, on the decontam libraries
+  inp <- list(table = rm_genera(min_taxon(prok(tab))), libs = dlibs, is_control = is_c, conc = conc,
+              levels = dc$levels, threshold = dc$threshold)
   if (method == "precomputed") {
     dec <- attr(tab, "decontaminated")
     if (is.null(dec)) stop(id, ": decontam method 'precomputed' needs a decontaminated table (adapter option decontaminated: true)", call. = FALSE)
@@ -51,22 +70,14 @@ cs_decontam_flags <- function(mat, is_control, conc = NULL, method = c("prevalen
                `taxon below read minimum` = .tissue_reads(a, tissue) - .tissue_reads(b, tissue),
                `removed genera` = .tissue_reads(b, tissue) - .tissue_reads(filt, tissue))
   } else {
-    a <- prok(tab); b <- min_taxon(a); c2 <- rm_genera(b); filt <- c2
+    a <- prok(tab); b <- min_taxon(a); c2 <- inp$table; filt <- c2
     if (method %in% c("prevalence", "combined")) {
       if (!any(is_c, na.rm = TRUE)) stop(id, ": no negative control libraries in this output - decontam cannot run", call. = FALSE)
-      gflag <- character(0); sflag <- character(0); fl_all <- list()
-      for (lv in dc$levels) {
-        rk <- cs_rank(c2, lv, dlibs)
-        if (nrow(rk) == 0) next
-        fl <- cs_decontam_flags(rk, is_c, conc, method, dc$threshold)
-        fl$level <- lv
-        fl_all[[lv]] <- fl
-        if (lv == "genus") gflag <- fl$taxon[fl$contaminant] else sflag <- c(sflag, fl$taxon[fl$contaminant])
-      }
+      flags <- .decontam_score(inp, method)
+      hit <- if (is.null(flags)) flags else flags[flags$contaminant, , drop = FALSE]
+      gflag <- as.character(hit$taxon[hit$level == "genus"]); sflag <- as.character(hit$taxon[hit$level != "genus"])
       sflag <- setdiff(sflag, c2$lineage$species[c2$lineage$genus %in% gflag])
       filt <- cs_rows(c2, !(c2$lineage$genus %in% gflag | c2$lineage$species %in% sflag))
-      flags <- if (length(fl_all)) do.call(rbind, fl_all) else NULL
-      if (!is.null(flags)) rownames(flags) <- NULL
       removed <- c(gflag, sflag)
     }
     steps <- c(`non-bacterial / unassigned` = .tissue_reads(tab, tissue) - .tissue_reads(a, tissue),
@@ -82,7 +93,7 @@ cs_decontam_flags <- function(mat, is_control, conc = NULL, method = c("prevalen
   list(raw_all = tab, raw = prok(tab), filt = filt, method = method,
        steps = data.frame(step = names(steps), reads = unname(steps), pct = 100 * unname(steps) / max(total, 1),
                           stringsAsFactors = FALSE),
-       flags = flags, removed = removed, tissue = tissue, controls = ctrl,
+       flags = flags, removed = removed, decontam_input = inp, tissue = tissue, controls = ctrl,
        analysis_libs = tissue[depth >= f$min_lib_reads])
 }
 

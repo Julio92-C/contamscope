@@ -37,7 +37,7 @@ cs_findings <- function(project) {
   for (i in seq_len(NROW(pp))) add(sprintf("per_patient|%s|%s", pp$statement[i], pp$classification[i]),
                                    pp$holds_per_patient[i], "per_patient.csv", "holds per patient", pp$classification[i], pp$group[i])
   th <- project$decontam$thresholds
-  for (i in seq_len(NROW(th))) add(sprintf("decontam|%s|%s|%s|flagged", th$classification[i], th$method[i], th$threshold[i]),
+  for (i in seq_len(NROW(th))) add(sprintf("decontam|%s|%s|%s|%s|flagged", th$classification[i], th$method[i], th$level[i], th$threshold[i]),
                                    th$flagged[i], "decontam_thresholds.csv", "genera", th$classification[i])
   out
 }

@@ -9,27 +9,35 @@ cs_decontam <- function(project, thresholds = c(0.01, 0.1, 0.5)) {
   th_rows <- list(); sc_rows <- list(); cl_rows <- list()
   for (id in names(project$filtered)) {
     fo <- project$filtered[[id]]
-    libs <- c(fo$tissue, fo$controls)
-    is_c <- libs %in% fo$controls
-    conc <- s$dna_conc[match(libs, s$sample_code)]
-    g <- cs_rank(fo$raw, "genus", libs)
-    share <- rowSums(g[, fo$tissue, drop = FALSE]) / max(sum(g[, fo$tissue]), 1)
-    can_comb <- .can_combine(conc, is_c)
-    prev <- cs_decontam_flags(g, is_c, method = "prevalence")
-    comb <- if (can_comb) cs_decontam_flags(g, is_c, conc, method = "combined") else NULL
-    for (me in c("prevalence", if (can_comb) "combined")) {
-      fl <- if (me == "prevalence") prev else comb
-      for (th in thresholds) {
-        hit <- fl$taxon[!is.na(fl$p) & fl$p < th]
-        th_rows[[length(th_rows) + 1]] <- data.frame(classification = id, method = me, threshold = th,
-          flagged = length(hit), tissue_read_pct = 100 * sum(share[hit]))
+    # score exactly what the filter scored: its input table, libraries and levels, with the method it applied
+    # (plus prevalence for comparison; with precomputed or none, combined is added when the data allow it)
+    inp <- fo$decontam_input
+    is_c <- inp$is_control; conc <- inp$conc
+    methods <- if (fo$method %in% c("prevalence", "combined")) unique(c("prevalence", fo$method))
+               else c("prevalence", if (.can_combine(conc, is_c)) "combined")
+    fl <- lapply(stats::setNames(methods, methods), function(me) .decontam_score(inp, me))
+    prev <- fl$prevalence; comb <- fl$combined
+    for (lv in unique(prev$level)) {
+      rk <- cs_rank(inp$table, lv, inp$libs)
+      tis <- intersect(fo$tissue, colnames(rk))
+      share <- rowSums(rk[, tis, drop = FALSE]) / max(sum(rk[, tis]), 1)
+      for (me in methods) {
+        f_ <- fl[[me]][fl[[me]]$level == lv, , drop = FALSE]
+        for (th in sort(unique(c(thresholds, inp$threshold)))) {
+          hit <- f_$taxon[!is.na(f_$p) & f_$p < th]
+          th_rows[[length(th_rows) + 1]] <- data.frame(classification = id, method = me, level = lv, threshold = th,
+            flagged = length(hit), tissue_read_pct = 100 * sum(share[hit]), stringsAsFactors = FALSE)
+        }
       }
+      pl <- prev[prev$level == lv, , drop = FALSE]
+      cb <- if (is.null(comb)) NULL else comb[comb$level == lv, , drop = FALSE]
+      rel_t <- cs_rel(rk[, !is_c, drop = FALSE])
+      sc_rows[[length(sc_rows) + 1]] <- data.frame(classification = id, level = lv, taxon = pl$taxon,
+        p_prevalence = pl$p_prevalence,
+        p_frequency = if (is.null(cb)) NA_real_ else cb$p_frequency[match(pl$taxon, cb$taxon)],
+        p_combined = if (is.null(cb)) NA_real_ else cb$p[match(pl$taxon, cb$taxon)],
+        rho_dna_conc_raw = .spearman(rel_t[pl$taxon, , drop = FALSE], conc[!is_c]), stringsAsFactors = FALSE)
     }
-    rel_t <- cs_rel(g[, fo$tissue, drop = FALSE])
-    sc_rows[[id]] <- data.frame(classification = id, genus = prev$taxon, p_prevalence = prev$p_prevalence,
-      p_frequency = if (can_comb) comb$p_frequency else NA_real_,
-      p_combined = if (can_comb) comb$p else NA_real_,
-      rho_dna_conc_raw = .spearman(rel_t[prev$taxon, , drop = FALSE], conc[!is_c]))
     a <- fo$analysis_libs
     gt <- cs_rel(cs_rank(fo$filt, "genus", a))
     tm <- rowMeans(gt)
@@ -44,8 +52,7 @@ cs_decontam <- function(project, thresholds = c(0.01, 0.1, 0.5)) {
       class = ifelse(cmv == 0 | tm >= fold * cmv, "tissue-enriched", ifelse(tm >= cmv, "shared", "control-dominant")),
       rho_dna_conc = .spearman(gt, s$dna_conc[match(a, s$sample_code)]), stringsAsFactors = FALSE)
   }
-  project$decontam <- list(thresholds = do.call(rbind, th_rows), scores = do.call(rbind, sc_rows),
-                           classes = do.call(rbind, cl_rows))
-  rownames(project$decontam$scores) <- rownames(project$decontam$classes) <- NULL
+  bind <- function(x) { if (!length(x)) return(NULL); y <- do.call(rbind, x); rownames(y) <- NULL; y }
+  project$decontam <- list(thresholds = bind(th_rows), scores = bind(sc_rows), classes = bind(cl_rows))
   project
 }
