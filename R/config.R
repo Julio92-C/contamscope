@@ -19,6 +19,8 @@ cs_config <- function(path) {
     if (is.null(cfg$columns[[k]])) stop("cs_config: columns$", k, " is required")
   cfg$groups <- as.character(unlist(cfg$groups))
   for (cp in cfg$comparisons) {
+    if (!is.list(cp) || is.null(names(cp)))
+      stop("cs_config: each entry under comparisons must be a list with id, column and levels")
     bad <- setdiff(names(cp), .COMPARISON_KEYS)
     if (length(bad)) stop("cs_config: comparison '", cp$id %||% "?", "' has unknown key(s) ", paste0("'", bad, "'", collapse = ", "),
                           " (allowed: ", paste(.COMPARISON_KEYS, collapse = ", "), ")")
@@ -52,10 +54,11 @@ cs_path <- function(cfg, p) {
   if (!d$method %in% .DECONTAM_METHODS)
     stop("cs_config: decontam method '", d$method, "' for ", id, " is not one of ", paste(.DECONTAM_METHODS, collapse = ", "))
   d$levels <- as.character(unlist(d$levels))
-  bad <- setdiff(d$levels, CS_RANKS)
-  if (!length(d$levels) || length(bad))
-    stop("cs_config: decontam level(s) for ", id, " must be among ", paste(CS_RANKS, collapse = ", "),
-         if (length(bad)) paste0("; not ", paste0("'", bad, "'", collapse = ", ")) else " (none given)")
+  bad <- setdiff(d$levels, c("genus", "species"))
+  if (length(bad))
+    stop("cs_config: decontam level ", paste0("'", bad, "'", collapse = ", "), " for ", id,
+         " is not supported; use genus and/or species")
+  if (!length(d$levels)) stop("cs_config: decontam levels for ", id, " are empty; use genus and/or species")
   d
 }
 

@@ -82,3 +82,17 @@ test_that("the shipped template is a valid configuration", {
   expect_equal(names(cfg$classifications), "V3V4_dada2_ref1")
   expect_equal(.decontam_cfg(cfg, "V3V4_dada2_ref1")$levels, "genus")
 })
+
+test_that("decontam levels other than genus and species stop naming the level", {
+  x <- base_cfg(); x$filter <- list(decontam = list(levels = list("family")))
+  expect_error(cs_config(write_cfg(x)), "level 'family' for c1 is not supported; use genus and/or species")
+  x <- base_cfg(); x$filter <- list(decontam = list(levels = list("genus", "species")))
+  expect_equal(cs_config(write_cfg(x))$filter$decontam$levels, c("genus", "species"))
+})
+
+test_that("each comparisons entry must be a list with id, column and levels", {
+  x <- base_cfg(); x$comparisons <- list(id = "a", column = "x")
+  expect_error(cs_config(write_cfg(x)), "each entry under comparisons must be a list with id, column and levels")
+  x <- base_cfg(); x$comparisons <- list("a", "b")
+  expect_error(cs_config(write_cfg(x)), "each entry under comparisons must be a list with id, column and levels")
+})

@@ -106,8 +106,7 @@ out_dir: results/contamscope
 ```
 
 `decontam.method: auto` chooses the method from the data: `combined` when at least 3 non-control libraries scored
-by decontam have a positive `dna_conc`, otherwise `prevalence`. `levels` lists the ranks decontam scores (any of the
-seven ranks). `libraries: groups` scores the grouped tissue libraries and the controls; `libraries: all` scores every
+by decontam have a positive `dna_conc`, otherwise `prevalence`. `levels` lists the ranks decontam scores and removes: `genus` and/or `species` (any other level stops `cs_config`). `libraries: groups` scores the grouped tissue libraries and the controls; `libraries: all` scores every
 library of the output that is in the sample sheet. A comparison entry takes only `id`, `column`, `levels`,
 `subset_group` and `matched_normal`; any other key stops `cs_config`.
 

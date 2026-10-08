@@ -20,8 +20,7 @@ cs_verify <- function(project, dir) {
     suppressWarnings(system2(parts[1], c(parts[-1], shQuote(script), shQuote(dir)), stdout = TRUE, stderr = TRUE)),
     error = function(e) conditionMessage(e))
   writeLines(log, file.path(dir, "verify_log.txt"))
-  run_log <- function(line) cat(line, "
-", sep = "", file = file.path(dir, "run_log.txt"), append = TRUE)
+  run_log <- function(line) cat(line, "\n", sep = "", file = file.path(dir, "run_log.txt"), append = TRUE)
   if (!file.exists(res)) {
     fpath <- file.path(dir, "findings.json")
     fj <- jsonlite::read_json(fpath)
