@@ -8,3 +8,30 @@ cs_run <- function(config, out_dir = NULL, verify = TRUE, permutations = 999) {
   if (verify) p <- cs_verify(p, p$out_dir)
   invisible(p)
 }
+
+cs_verify <- function(project, dir) {
+  py <- project$config$verify$python %||% (if (nzchar(Sys.which("uv"))) "uv run --with pandas python" else "python")
+  parts <- strsplit(py, " ", fixed = TRUE)[[1]]
+  script <- system.file("verify", "verify.py", package = "contamscope", mustWork = TRUE)
+  res <- file.path(dir, "verify_results.csv")
+  if (file.exists(res)) file.remove(res)
+  log <- suppressWarnings(system2(parts[1], c(parts[-1], shQuote(script), shQuote(dir)), stdout = TRUE, stderr = TRUE))
+  writeLines(log, file.path(dir, "verify_log.txt"))
+  if (!file.exists(res)) {
+    warning("cs_verify: the verification did not run (see verify_log.txt)", call. = FALSE)
+    return(project)
+  }
+  v <- utils::read.csv(res, stringsAsFactors = FALSE)
+  v$pass <- as.logical(v$pass)
+  fpath <- file.path(dir, "findings.json")
+  fj <- jsonlite::read_json(fpath)
+  for (i in seq_along(fj)) {
+    k <- match(fj[[i]]$id, v$id)
+    fj[[i]]$verified <- if (is.na(k)) NA else v$pass[k]
+  }
+  jsonlite::write_json(fj, fpath, auto_unbox = TRUE, pretty = TRUE, digits = NA, na = "null")
+  message(sprintf("cs_verify: %d of %d checks passed", sum(v$pass), nrow(v)))
+  if (any(!v$pass)) warning("cs_verify: failed checks: ", paste(v$id[!v$pass], collapse = "; "), call. = FALSE)
+  project$verify <- v
+  project
+}
