@@ -3,8 +3,9 @@
 Reads <out_dir>/standard (raw tables in the standard format, the sample sheet, the filter settings and the decontam
 removals) and <out_dir>/findings.json. It re-applies the filter and recomputes, for every classification and group:
 libraries, genera, median reads, top genus and its abundance, the core, the genera shared by all groups but the
-last, the high-load shares, and the retained share of tissue reads. Writes verify_results.csv; exit code 1 on any
-failure.
+last, the high-load shares, and every read-accounting step as a share of tissue reads (and that the reported steps
+add up to 100%). It does not recompute decontam scores, the robustness verdicts or the per-patient checks.
+Writes verify_results.csv; exit code 1 on any failure.
 Usage: python verify.py <out_dir>
 """
 import json
@@ -42,28 +43,53 @@ def load(stem):
     return c, lin.reindex(c.index)
 
 
-def filtered(c, lin, removed):
+def stages(c, lin, removed):
+    """The filter stages: prokaryotes, taxon read minimum, removed genera, decontam removals."""
     keep = lin["domain"].isin(["Bacteria", "Archaea"])
-    c, lin = c[keep], lin[keep]
-    c = c.where(c >= P["min_reads_taxon"], 0)
-    nz = c.sum(axis=1) > 0
-    c, lin = c[nz], lin[nz]
-    keep = ~lin["genus"].isin(P["remove_genera"]) & ~lin["genus"].isin(removed) & ~lin["species"].isin(removed)
-    return c[keep], lin[keep]
+    a = (c[keep], lin[keep])
+    b = a[0].where(a[0] >= P["min_reads_taxon"], 0)
+    nz = b.sum(axis=1) > 0
+    b = (b[nz], a[1][nz])
+    keep = ~b[1]["genus"].isin(P["remove_genera"])
+    g = (b[0][keep], b[1][keep])
+    keep = ~g[1]["genus"].isin(removed) & ~g[1]["species"].isin(removed)
+    return a, b, g, (g[0][keep], g[1][keep])
+
+
+def reads(c, cols):
+    return float(c.reindex(columns=cols, fill_value=0).to_numpy().sum())
 
 
 for cid, method in P["methods"].items():
     raw, raw_lin = load(cid)
     tissue = [x for x in raw.columns if x in GROUP]
     removed = [x for x in (std / f"{cid}_removed.txt").read_text(encoding="utf-8").splitlines() if x]
+    total = reads(raw, tissue)
     if method == "precomputed":
-        c, lin = filtered(*load(f"{cid}_dec"), [])
+        dec = load(f"{cid}_dec")
+        a, b, _, filt = stages(*dec, [])
+        removed_reads = {"decontam (precomputed)": total - reads(dec[0], tissue),
+                         "non-bacterial / unassigned": reads(dec[0], tissue) - reads(a[0], tissue),
+                         "taxon below read minimum": reads(a[0], tissue) - reads(b[0], tissue),
+                         "removed genera": reads(b[0], tissue) - reads(filt[0], tissue)}
     else:
-        c, lin = filtered(raw, raw_lin, removed)
-    total = raw[tissue].to_numpy().sum()
-    check(f"{cid}|steps|retained|pct", round(100 * c[tissue].to_numpy().sum() / max(total, 1), 4), 1e-3)
-    depth = c[tissue].sum()
+        a, b, g2, filt = stages(raw, raw_lin, removed)
+        removed_reads = {"non-bacterial / unassigned": total - reads(a[0], tissue),
+                         "taxon below read minimum": reads(a[0], tissue) - reads(b[0], tissue),
+                         "removed genera": reads(b[0], tissue) - reads(g2[0], tissue),
+                         "decontam": reads(g2[0], tissue) - reads(filt[0], tissue)}
+    c, lin = filt
+    depth = c.reindex(columns=tissue, fill_value=0).sum()
     libs = [x for x in tissue if depth[x] >= P["min_lib_reads"]]
+    removed_reads["libraries below depth"] = reads(c, [x for x in tissue if x not in libs])
+    removed_reads["retained"] = reads(c, libs)
+    for step, n in removed_reads.items():
+        check(f"{cid}|steps|{step}|pct", round(100 * n / max(total, 1), 4), 1e-3)
+    reported = [f["value"] for k, f in F.items() if k.startswith(f"{cid}|steps|") and k.endswith("|pct")]
+    if reported:
+        ok = abs(sum(reported) - 100) <= 1e-2
+        rows.append({"id": f"{cid}|steps|sum_pct", "independent": 100, "pipeline": round(sum(reported), 4),
+                     "pass": "TRUE" if ok else "FALSE"})
     g = lin["genus"]
     gen = c.loc[g.notna(), libs].groupby(g[g.notna()]).sum()
     gen = gen[gen.sum(axis=1) > 0]

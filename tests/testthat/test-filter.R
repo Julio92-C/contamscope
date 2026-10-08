@@ -33,7 +33,7 @@ test_that("cs_filter applies the steps in order and the read accounting adds up"
        remove_genera = list("Streptococcus"), decontam = list(method = "prevalence", threshold = 0.5))))))
   f <- p$filtered$amp
   expect_equal(sum(f$steps$pct), 100)
-  expect_equal(f$steps$step, c("non-bacterial / unassigned", "taxon below read minimum", "removed genera", "decontam", "retained"))
+  expect_equal(f$steps$step, c("non-bacterial / unassigned", "taxon below read minimum", "removed genera", "decontam", "libraries below depth", "retained"))
   expect_false("Streptococcus" %in% f$filt$lineage$genus)
   expect_equal(f$tissue, c("S1", "S2", "S3", "S4"))
   expect_equal(f$controls, c("C1", "C2"))
@@ -97,4 +97,19 @@ test_that("auto and cs_decontam agree that two positive DNA concentrations are t
   expect_equal(unique(d$decontam$thresholds$method), "prevalence")
   expect_false(.can_combine(c(0, 0, 5, 6, NA), c(FALSE, FALSE, FALSE, FALSE, TRUE)))
   expect_true(.can_combine(c(1, 0, 5, 6, 9), c(FALSE, FALSE, FALSE, FALSE, TRUE)))
+})
+
+test_that("reads of libraries below depth are their own step and retained counts only analysis libraries", {
+  for (m in c("prevalence", "precomputed")) {
+    p <- cs_filter(cs_read(fx_config(list(amp), list(filter = list(min_reads_taxon = 1, min_lib_reads = 105,
+         decontam = list(method = m, threshold = 0.5))))))
+    f <- p$filtered$amp
+    st <- stats::setNames(f$steps$reads, f$steps$step)
+    below <- setdiff(f$tissue, f$analysis_libs)
+    expect_true(length(below) > 0 && length(f$analysis_libs) > 0, info = m)
+    expect_equal(names(st)[length(st) - 1:0], c("libraries below depth", "retained"), info = m)
+    expect_equal(st[["libraries below depth"]], sum(f$filt$counts[, below]), info = m)
+    expect_equal(st[["retained"]], sum(f$filt$counts[, f$analysis_libs]), info = m)
+    expect_equal(sum(f$steps$pct), 100, info = m)
+  }
 })

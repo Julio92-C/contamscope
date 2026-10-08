@@ -85,16 +85,18 @@ cs_decontam_flags <- function(mat, is_control, conc = NULL, method = c("prevalen
                `removed genera` = .tissue_reads(b, tissue) - .tissue_reads(c2, tissue),
                decontam = .tissue_reads(c2, tissue) - .tissue_reads(filt, tissue))
   }
-  steps <- c(steps, retained = .tissue_reads(filt, tissue))
   total <- .tissue_reads(tab, tissue)
   depth <- stats::setNames(numeric(length(tissue)), tissue)
   have <- intersect(tissue, colnames(filt$counts))
   depth[have] <- colSums(filt$counts[, have, drop = FALSE])
+  analysis_libs <- tissue[depth >= f$min_lib_reads]
+  steps <- c(steps, `libraries below depth` = .tissue_reads(filt, setdiff(tissue, analysis_libs)),
+             retained = .tissue_reads(filt, analysis_libs))
   list(raw_all = tab, raw = prok(tab), filt = filt, method = method,
        steps = data.frame(step = names(steps), reads = unname(steps), pct = 100 * unname(steps) / max(total, 1),
                           stringsAsFactors = FALSE),
        flags = flags, removed = removed, decontam_input = inp, tissue = tissue, controls = ctrl,
-       analysis_libs = tissue[depth >= f$min_lib_reads])
+       analysis_libs = analysis_libs)
 }
 
 cs_filter <- function(project) {

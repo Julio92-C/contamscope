@@ -5,6 +5,10 @@ test_that("the independent re-computation agrees with the engine on the toy data
   p <- suppressMessages(suppressWarnings(cs_run(toy_config(), out_dir = tempfile("csver"), verify = TRUE, permutations = 99)))
   expect_gt(nrow(p$verify), 100)
   expect_true(all(p$verify$pass), info = paste(p$verify$id[!p$verify$pass], collapse = "; "))
+  for (id in names(p$filtered)) {
+    for (st in p$filtered[[id]]$steps$step) expect_true(sprintf("%s|steps|%s|pct", id, st) %in% p$verify$id, info = st)
+    expect_true(sprintf("%s|steps|sum_pct", id) %in% p$verify$id, info = id)
+  }
   fj <- jsonlite::read_json(file.path(p$out_dir, "findings.json"))
   checked <- Filter(function(f) !is.null(f$verified), fj)
   expect_true(all(vapply(checked, function(f) isTRUE(f$verified), TRUE)))
@@ -17,9 +21,14 @@ test_that("a tampered finding is caught", {
   fj <- jsonlite::read_json(fpath)
   k <- which(vapply(fj, `[[`, "", "id") == "short_A_R1|High|libraries")
   fj[[k]]$value <- 999
+  k <- which(vapply(fj, `[[`, "", "id") == "short_A_R1|steps|decontam|pct")
+  fj[[k]]$value <- fj[[k]]$value + 1
   jsonlite::write_json(fj, fpath, auto_unbox = TRUE, pretty = TRUE, digits = NA, na = "null")
   p <- suppressMessages(suppressWarnings(cs_verify(p, p$out_dir)))
   expect_false(p$verify$pass[p$verify$id == "short_A_R1|High|libraries"])
+  expect_false(p$verify$pass[p$verify$id == "short_A_R1|steps|decontam|pct"])
+  expect_false(p$verify$pass[p$verify$id == "short_A_R1|steps|sum_pct"])
+  expect_true(p$verify$pass[p$verify$id == "short_A_R2|steps|sum_pct"])
 })
 
 test_that("a missing interpreter gives a warning, not an error, and leaves the project unverified", {
