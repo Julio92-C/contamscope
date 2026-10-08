@@ -49,3 +49,12 @@ test_that("classification with decontaminated option loads correctly", {
   cfg <- cs_config(write_cfg(x))
   expect_equal(.decontam_cfg(cfg, "c1")$method, "auto")
 })
+
+test_that("a comparisons list of several entries survives cs_config", {
+  x <- base_cfg()
+  x$comparisons <- list(list(id = "a", column = "col_a", levels = list("u", "v")),
+                        list(id = "b", column = "col_b", levels = list("x", "y")))
+  cfg <- cs_config(write_cfg(x))
+  expect_length(cfg$comparisons, 2)
+  expect_equal(vapply(cfg$comparisons, function(z) z$id, ""), c("a", "b"))
+})

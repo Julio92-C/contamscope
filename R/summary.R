@@ -6,11 +6,14 @@
   gm <- cs_rank(fo$filt, "genus", a)
   rel <- cs_rel(gm)
   depth <- colSums(fo$filt$counts[, a, drop = FALSE])
-  cm <- rowMeans(cs_rel(cs_rank(fo$raw, "genus", fo$controls)))
+  cm <- if (length(fo$controls)) rowMeans(cs_rel(cs_rank(fo$raw, "genus", fo$controls))) else stats::setNames(numeric(0), character(0))
+  cm[is.nan(cm)] <- 0
   zero <- stats::setNames(rep(0, nrow(rel)), rownames(rel))
   groups <- list(); by_group <- list(); top <- list(); beneath <- list(); sets <- list(); rs <- list()
   set.seed(cfg$seed)
-  n_min <- min(table(factor(grp, levels = G))[table(factor(grp, levels = G)) > 0])
+  gn <- table(factor(grp, levels = G))
+  if (!any(gn > 0)) stop("cs_summary: classification '", id, "' has no analysis libraries in any configured group")
+  n_min <- min(gn[gn > 0])
   for (g in G) {
     l <- a[grp %in% g]
     sub <- rel[, l, drop = FALSE]
@@ -28,7 +31,7 @@
       gb <- rownames(rel)[o[kb]]
       cmb <- ifelse(gb %in% names(cm), cm[gb], 0)
       beneath[[g]] <- data.frame(classification = id, group = g, rank = kb, genus = gb, mean_rel = unname(mr[o[kb]]),
-        control_mean = unname(cmb), tissue_enriched = unname(mr[o[kb]]) >= cfg$enrichment_fold * unname(cmb),
+        control_mean = unname(cmb), tissue_enriched = unname(mr[o[kb]]) > 0 & unname(mr[o[kb]]) >= cfg$enrichment_fold * unname(cmb),
         stringsAsFactors = FALSE)
     }
     groups[[g]] <- data.frame(classification = id, group = g, libraries = length(l),
@@ -44,7 +47,7 @@
   }
   allm <- rowMeans(rel); allp <- rowMeans(rel > 0)
   core <- Reduce(intersect, sets)
-  core_df <- data.frame(classification = id, genus = core, mean_rel = unname(allm[core]), prevalence = unname(allp[core]),
+  core_df <- data.frame(classification = rep(id, length(core)), genus = core, mean_rel = unname(allm[core]), prevalence = unname(allp[core]),
                         score = unname(allm[core] * allp[core]), stringsAsFactors = FALSE)
   core_df <- core_df[order(-core_df$score), , drop = FALSE]
   memb <- vapply(G, function(g) rownames(gm) %in% sets[[g]], logical(nrow(gm)))

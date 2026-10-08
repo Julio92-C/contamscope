@@ -15,3 +15,40 @@ test_that("cs_summary gives groups, top genera, core, beneath, intersections and
   expect_true(all(abs(tapply(bg$mean_rel, bg$group, sum) - 1) < 1e-9))
   expect_setequal(sm$comparisons$set, c("Progressive", "Regressive", "Normal (Progressive patients)", "Normal (Regressive patients)"))
 })
+
+.drop_cancer <- function(p, id = "short_A_R1") {
+  s <- p$samples
+  cancer_libs <- s$sample_code[as.character(s$group) == "Cancer"]
+  p$filtered[[id]]$analysis_libs <- setdiff(p$filtered[[id]]$analysis_libs, cancer_libs)
+  p
+}
+
+test_that("cs_summary handles an empty group and an empty core without error or warning", {
+  p <- .drop_cancer(toy_project("filter"))
+  expect_no_warning(p2 <- cs_summary(p))
+  sm <- p2$summary$short_A_R1
+  expect_equal(nrow(sm$core), 0)
+  expect_true(all(c("classification", "genus", "mean_rel", "prevalence", "score") %in% names(sm$core)))
+  expect_equal(sm$groups$libraries[sm$groups$group == "Cancer"], 0)
+  expect_true(all(is.finite(sm$resampling$n)))
+})
+
+test_that("cs_summary stops clearly when no group has libraries", {
+  p <- toy_project("filter")
+  p$filtered$short_A_R1$analysis_libs <- character(0)
+  expect_error(cs_summary(p), "short_A_R1")
+})
+
+test_that("genera absent from a group are never tissue-enriched", {
+  bm <- toy_project("summary")$summary$short_A_R1$beneath
+  expect_true(any(bm$mean_rel == 0))
+  expect_false(any(bm$tissue_enriched[bm$mean_rel == 0]))
+})
+
+test_that("cs_summary copes with a classification without controls", {
+  p <- toy_project("filter")
+  p$filtered$short_A_R1$controls <- character(0)
+  expect_no_error(p2 <- cs_summary(p))
+  expect_false(anyNA(p2$summary$short_A_R1$beneath$control_mean))
+  expect_true(all(p2$summary$short_A_R1$beneath$control_mean == 0))
+})
