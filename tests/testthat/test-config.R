@@ -75,3 +75,10 @@ test_that("an unknown key in a comparison stops and names the key", {
   x$comparisons <- list(list(id = "a", column = "col_a", levels = list("u", "v"), subset = list(group = "B")))
   expect_error(cs_config(write_cfg(x)), "comparison 'a'.*'subset'")
 })
+
+test_that("the shipped template is a valid configuration", {
+  cfg <- cs_config(system.file("config", "contamscope.yml", package = "contamscope", mustWork = TRUE))
+  expect_equal(cfg$groups, c("Normal", "Low Grade", "High Grade", "Cancer"))
+  expect_equal(names(cfg$classifications), "V3V4_dada2_ref1")
+  expect_equal(.decontam_cfg(cfg, "V3V4_dada2_ref1")$levels, "genus")
+})
