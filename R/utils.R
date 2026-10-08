@@ -6,3 +6,30 @@
   x[!is.na(x) & (!nzchar(x) | x %in% c("NA", "nan", "NaN", "Unknown", "unknown") | grepl("_none$", x))] <- NA
   x
 }
+
+# Read a tab-separated table and fail clearly when it is missing, empty, HTML or lacks columns
+.read_tsv <- function(path, required = character(0), what = "file", na = "NA") {
+  if (length(path) != 1 || is.na(path) || !file.exists(path)) stop(what, " not found: ", path)
+  if (file.info(path)$size == 0) stop(what, " is empty: ", path)
+  first <- readLines(path, n = 1, warn = FALSE)
+  if (grepl("^\\s*<", first)) stop(what, " looks like HTML, not a table (a failed download?): ", path)
+  x <- utils::read.delim(path, check.names = FALSE, stringsAsFactors = FALSE, quote = "",
+                         comment.char = "", na.strings = na)
+  miss <- setdiff(required, names(x))
+  if (length(miss)) stop(what, " lacks column(s) ", paste(miss, collapse = ", "), ": ", path)
+  if (!nrow(x)) stop(what, " has no rows: ", path)
+  x
+}
+
+.glob1 <- function(path) { f <- Sys.glob(path); if (length(f)) f[1] else path }
+
+# "d__Bacteria;p__X;..." or "Bacteria;X;..." -> data.frame with one column per rank
+.split_lineage <- function(s, ranks = CS_RANKS) {
+  parts <- strsplit(ifelse(is.na(s), "", as.character(s)), ";", fixed = TRUE)
+  out <- t(vapply(parts, function(p) {
+    p <- sub("^[a-z]__", "", trimws(p))
+    c(p, rep(NA_character_, length(ranks)))[seq_along(ranks)]
+  }, character(length(ranks))))
+  colnames(out) <- ranks
+  as.data.frame(out, stringsAsFactors = FALSE)
+}
