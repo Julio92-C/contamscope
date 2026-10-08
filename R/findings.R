@@ -69,7 +69,7 @@ cs_write <- function(project, dir) {
   # standard-format inputs for the independent verification
   st <- file.path(dir, "standard")
   smp <- project$samples; smp$group <- as.character(smp$group)
-  .wtsv(smp[, c("sample_code", "group", "is_control", "patient", "batch")], file.path(st, "samples.tsv"))
+  .wtsv(smp[, c("sample_code", "group", "is_control", "patient", "batch", "dna_conc")], file.path(st, "samples.tsv"))
   for (i in ids) {
     fo <- project$filtered[[i]]
     put <- function(tab, stem) {
@@ -81,9 +81,17 @@ cs_write <- function(project, dir) {
     writeLines(fo$removed, file.path(st, paste0(i, "_removed.txt")))
   }
   f <- project$config$filter
-  jsonlite::write_json(list(groups = project$config$groups, min_reads_taxon = f$min_reads_taxon, min_lib_reads = f$min_lib_reads,
-    remove_genera = as.character(unlist(f$remove_genera)), high_load = project$config$high_load,
-    methods = lapply(project$filtered, `[[`, "method")), file.path(st, "params.json"), auto_unbox = TRUE, pretty = TRUE)
+  cfg <- project$config
+  dec <- lapply(stats::setNames(ids, ids), function(i) {
+    d <- .decontam_cfg(cfg, i)
+    list(method = project$filtered[[i]]$method, threshold = d$threshold, levels = I(as.character(d$levels)),
+         libraries = if (is.null(d$libraries)) NULL else I(as.character(unlist(d$libraries))))
+  })
+  jsonlite::write_json(list(groups = I(as.character(unlist(cfg$groups))), min_reads_taxon = f$min_reads_taxon,
+    min_lib_reads = f$min_lib_reads, remove_genera = I(as.character(unlist(f$remove_genera))), high_load = cfg$high_load,
+    top_n = cfg$top_n, enrichment_fold = cfg$enrichment_fold, fold_change = cfg$fold_change, seed = cfg$seed,
+    methods = lapply(project$filtered, `[[`, "method"), decontam = dec),
+    file.path(st, "params.json"), auto_unbox = TRUE, pretty = TRUE, null = "null", na = "null")
   jsonlite::write_json(cs_findings(project), file.path(dir, "findings.json"), auto_unbox = TRUE, pretty = TRUE,
                        digits = NA, na = "null")
   ver <- tryCatch(as.character(utils::packageVersion("contamscope")), error = function(e) "dev")
