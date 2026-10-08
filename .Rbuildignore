@@ -1,0 +1,6 @@
+^data-raw$
+^dev$
+^docs$
+^skill$
+^README\.md$
+^\.gitignore$
