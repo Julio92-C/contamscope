@@ -1,0 +1,82 @@
+# decontam on a taxa x libraries matrix. Prevalence uses every library; frequency uses the tissue
+# libraries with a DNA concentration; "combined" joins the two p-values with Fisher's method.
+cs_decontam_flags <- function(mat, is_control, conc = NULL, method = c("prevalence", "combined"), threshold = 0.1) {
+  method <- match.arg(method)
+  keep <- rowSums(mat) > 0
+  mat <- mat[keep, , drop = FALSE]
+  p_prev <- suppressWarnings(decontam::isContaminant(t(mat), neg = is_control, method = "prevalence",
+                                                     threshold = threshold)$p)
+  p_freq <- rep(NA_real_, nrow(mat))
+  if (method == "combined") {
+    use <- !is_control & !is.na(conc) & conc > 0
+    if (sum(use) < 3) stop("cs_decontam_flags: the combined method needs a DNA concentration for at least 3 tissue libraries")
+    sub <- mat[, use, drop = FALSE]
+    ok <- rowSums(sub) > 0
+    if (any(ok)) p_freq[ok] <- suppressWarnings(decontam::isContaminant(t(sub[ok, , drop = FALSE]), conc = conc[use],
+                                                                       method = "frequency", threshold = threshold)$p)
+  }
+  p <- ifelse(is.na(p_freq), p_prev, ifelse(is.na(p_prev), p_freq,
+              stats::pchisq(-2 * log(p_prev * p_freq), df = 4, lower.tail = FALSE)))
+  data.frame(taxon = rownames(mat), p_prevalence = p_prev, p_frequency = p_freq, p = p,
+             contaminant = !is.na(p) & p < threshold,
+             prev_control = rowSums(mat[, is_control, drop = FALSE] > 0),
+             prev_tissue = rowSums(mat[, !is_control, drop = FALSE] > 0), stringsAsFactors = FALSE)
+}
+
+.tissue_reads <- function(tab, tissue) sum(tab$counts[, intersect(tissue, colnames(tab$counts)), drop = FALSE])
+
+.filter_one <- function(tab, s, cfg) {
+  id <- cs_meta(tab, "id"); f <- cfg$filter; dc <- .decontam_cfg(cfg, id)
+  libs <- colnames(tab$counts)
+  m <- s[match(libs, s$sample_code), ]
+  tissue <- libs[!is.na(m$group)]; ctrl <- libs[m$is_control]
+  prok <- function(t) cs_rows(t, t$lineage$domain %in% c("Bacteria", "Archaea"))
+  min_taxon <- function(t) { t$counts[t$counts < f$min_reads_taxon] <- 0; cs_rows(t, rowSums(t$counts) > 0) }
+  rm_genera <- function(t) cs_rows(t, !(t$lineage$genus %in% unlist(f$remove_genera)))
+  method <- dc$method
+  if (method == "auto") method <- if (sum(!is.na(m$dna_conc[!is.na(m$group)])) >= 3) "combined" else "prevalence"
+  flags <- NULL; removed <- character(0)
+  if (method == "precomputed") {
+    dec <- attr(tab, "decontaminated")
+    a <- prok(dec); b <- min_taxon(a); filt <- rm_genera(b)
+    steps <- c(`decontam (precomputed)` = .tissue_reads(tab, tissue) - .tissue_reads(dec, tissue),
+               `non-bacterial / unassigned` = .tissue_reads(dec, tissue) - .tissue_reads(a, tissue),
+               `taxon below read minimum` = .tissue_reads(a, tissue) - .tissue_reads(b, tissue),
+               `removed genera` = .tissue_reads(b, tissue) - .tissue_reads(filt, tissue))
+  } else {
+    a <- prok(tab); b <- min_taxon(a); c2 <- rm_genera(b); filt <- c2
+    if (method %in% c("prevalence", "combined")) {
+      dlibs <- if (identical(dc$libraries, "all")) libs else c(tissue, ctrl)
+      is_c <- s$is_control[match(dlibs, s$sample_code)]
+      conc <- s$dna_conc[match(dlibs, s$sample_code)]
+      gflag <- character(0); sflag <- character(0); fl_all <- list()
+      for (lv in dc$levels) {
+        fl <- cs_decontam_flags(cs_rank(c2, lv, dlibs), is_c, conc, method, dc$threshold)
+        fl$level <- lv
+        fl_all[[lv]] <- fl
+        if (lv == "genus") gflag <- fl$taxon[fl$contaminant] else sflag <- c(sflag, fl$taxon[fl$contaminant])
+      }
+      sflag <- setdiff(sflag, c2$lineage$species[c2$lineage$genus %in% gflag])
+      filt <- cs_rows(c2, !(c2$lineage$genus %in% gflag | c2$lineage$species %in% sflag))
+      flags <- do.call(rbind, fl_all); rownames(flags) <- NULL
+      removed <- c(gflag, sflag)
+    }
+    steps <- c(`non-bacterial / unassigned` = .tissue_reads(tab, tissue) - .tissue_reads(a, tissue),
+               `taxon below read minimum` = .tissue_reads(a, tissue) - .tissue_reads(b, tissue),
+               `removed genera` = .tissue_reads(b, tissue) - .tissue_reads(c2, tissue),
+               decontam = .tissue_reads(c2, tissue) - .tissue_reads(filt, tissue))
+  }
+  steps <- c(steps, retained = .tissue_reads(filt, tissue))
+  total <- .tissue_reads(tab, tissue)
+  depth <- colSums(filt$counts[, tissue, drop = FALSE])
+  list(raw_all = tab, raw = prok(tab), filt = filt, method = method,
+       steps = data.frame(step = names(steps), reads = unname(steps), pct = 100 * unname(steps) / max(total, 1),
+                          stringsAsFactors = FALSE),
+       flags = flags, removed = removed, tissue = tissue, controls = ctrl,
+       analysis_libs = tissue[depth >= f$min_lib_reads])
+}
+
+cs_filter <- function(project) {
+  project$filtered <- lapply(project$tables, .filter_one, s = project$samples, cfg = project$config)
+  project
+}

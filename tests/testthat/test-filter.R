@@ -1,0 +1,54 @@
+synthetic <- function() {
+  set.seed(3)
+  conc <- c(seq(2, 40, length.out = 20), rep(NA, 6))
+  ctrl <- c(rep(FALSE, 20), rep(TRUE, 6))
+  real <- c(round(100 * conc[1:20] * runif(20, 0.9, 1.1)), c(0, 0, 3, 0, 0, 0))
+  contam <- c(round(400 * runif(20, 0.9, 1.1)), round(runif(6, 300, 500)))
+  ctrl_only <- c(c(rep(0, 17), 5, 6, 4), round(runif(6, 50, 80)))
+  m <- rbind(Real = real, Contam = contam, CtrlOnly = ctrl_only)
+  colnames(m) <- c(sprintf("T%02d", 1:20), sprintf("C%d", 1:6))
+  list(m = m, ctrl = ctrl, conc = conc)
+}
+
+test_that("prevalence flags a control-dominated genus, combined also flags a reagent signal", {
+  x <- synthetic()
+  prev <- cs_decontam_flags(x$m, x$ctrl, method = "prevalence", threshold = 0.5)
+  expect_true(prev$contaminant[prev$taxon == "CtrlOnly"])
+  expect_false(prev$contaminant[prev$taxon == "Real"])
+  comb <- cs_decontam_flags(x$m, x$ctrl, x$conc, method = "combined", threshold = 0.1)
+  expect_true(comb$contaminant[comb$taxon == "Contam"])
+  expect_false(comb$contaminant[comb$taxon == "Real"])
+  expect_true(all(is.na(prev$p_frequency)))
+})
+
+test_that("combined needs DNA concentration", {
+  x <- synthetic()
+  expect_error(cs_decontam_flags(x$m, x$ctrl, rep(NA, 26), method = "combined"), "DNA concentration")
+})
+
+amp <- list(id = "amp", platform = "P1", adapter = "ampliseq_dada2", path = "amp", decontaminated = TRUE)
+
+test_that("cs_filter applies the steps in order and the read accounting adds up", {
+  p <- cs_filter(cs_read(fx_config(list(amp), list(filter = list(min_reads_taxon = 35, min_lib_reads = 10,
+       remove_genera = list("Streptococcus"), decontam = list(method = "prevalence", threshold = 0.5))))))
+  f <- p$filtered$amp
+  expect_equal(sum(f$steps$pct), 100)
+  expect_equal(f$steps$step, c("non-bacterial / unassigned", "taxon below read minimum", "removed genera", "decontam", "retained"))
+  expect_false("Streptococcus" %in% f$filt$lineage$genus)
+  expect_equal(f$tissue, c("S1", "S2", "S3", "S4"))
+  expect_equal(f$controls, c("C1", "C2"))
+  expect_true(all(f$analysis_libs %in% f$tissue))
+})
+
+test_that("precomputed decontam uses the pipeline's decontaminated table first", {
+  p <- cs_filter(cs_read(fx_config(list(amp), list(filter = list(decontam = list(method = "precomputed"))))))
+  f <- p$filtered$amp
+  expect_equal(f$steps$step[1], "decontam (precomputed)")
+  expect_false("Acinetobacter" %in% f$filt$lineage$genus)
+  expect_equal(sum(f$steps$pct), 100)
+})
+
+test_that("auto chooses combined when DNA concentration is available", {
+  p <- cs_filter(cs_read(fx_config(list(amp), list(filter = list(decontam = list(method = "auto"))))))
+  expect_equal(p$filtered$amp$method, "combined")
+})
