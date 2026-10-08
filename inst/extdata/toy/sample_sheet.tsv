@@ -1,0 +1,71 @@
+patient	group	sample_code	batch	dna_conc	site	outcome	sex	smoking	is_control	control_type
+P01	Normal	P01_N_1	B2	15.3	Segmental		M	Former	FALSE	
+P02	Normal	P02_N_1	B3	16.5	Trachea		M	Current	FALSE	
+P03	Normal	P03_N_1	B1	23.1	Segmental		F	Former	FALSE	
+P04	Normal	P04_N_1	B2	12.3	Trachea		M	Current	FALSE	
+P05	Normal	P05_N_1	B3	17.5	Segmental		M	Former	FALSE	
+P06	Normal	P06_N_1	B1	6.6	Trachea		F	Current	FALSE	
+P07	Normal	P07_N_1	B2	25.5	Segmental		M	Former	FALSE	
+P08	Normal	P08_N_1	B3	9.5	Trachea		M	Current	FALSE	
+P09	Normal	P09_N_1	B1	21	Segmental		F	Former	FALSE	
+P10	Normal	P10_N_1	B2	26.2	Trachea		M	Current	FALSE	
+P11	Normal	P11_N_1	B3	16.8	Segmental		M	Former	FALSE	
+P12	Normal	P12_N_1	B1	26.1	Trachea		F	Current	FALSE	
+P13	Normal	P13_N_1	B2	2.2	Segmental		M	Former	FALSE	
+P14	Normal	P14_N_1	B3	7.6	Trachea		M	Current	FALSE	
+P15	Normal	P15_N_1	B1	11.7	Segmental		F	Former	FALSE	
+P16	Normal	P16_N_1	B2	2.3	Trachea		M	Current	FALSE	
+P05	Low	P05_L_1	B3	7.7	Segmental		M	Former	FALSE	
+P06	Low	P06_L_1	B1	27.5	Trachea		F	Current	FALSE	
+P07	Low	P07_L_1	B2	26	Segmental		M	Former	FALSE	
+P08	Low	P08_L_1	B3	5.7	Trachea		M	Current	FALSE	
+P09	Low	P09_L_1	B1	18.1	Segmental		F	Former	FALSE	
+P10	Low	P10_L_1	B2	9.9	Trachea		M	Current	FALSE	
+P11	Low	P11_L_1	B3	28.7	Segmental		M	Former	FALSE	
+P12	Low	P12_L_1	B1	10.3	Trachea		F	Current	FALSE	
+P13	Low	P13_L_1	B2	29.8	Segmental		M	Former	FALSE	
+P14	Low	P14_L_1	B3	7.6	Trachea		M	Current	FALSE	
+P15	Low	P15_L_1	B1	6.2	Segmental		F	Former	FALSE	
+P16	Low	P16_L_1	B2	13.3	Trachea		M	Current	FALSE	
+P01	High	P01_H_1	B3	28.9	Segmental	Regressive	M	Former	FALSE	
+P01	High	P01_H_2	B1	16.6	Trachea	Regressive	M	Former	FALSE	
+P01	High	P01_H_3	B2	29.3	Segmental	Regressive	M	Former	FALSE	
+P01	High	P01_H_4	B3	3	Trachea	Regressive	M	Former	FALSE	
+P01	High	P01_H_5	B1	13.2	Segmental	Regressive	M	Former	FALSE	
+P01	High	P01_H_6	B2	23.5	Trachea	Regressive	M	Former	FALSE	
+P01	High	P01_H_7	B3	17.6	Segmental	Regressive	M	Former	FALSE	
+P01	High	P01_H_8	B1	22.9	Trachea	Regressive	M	Former	FALSE	
+P02	High	P02_H_1	B2	9.7	Segmental	Progressive	M	Current	FALSE	
+P03	High	P03_H_1	B3	10.9	Trachea	Regressive	F	Former	FALSE	
+P04	High	P04_H_1	B1	6	Segmental	Progressive	M	Current	FALSE	
+P05	High	P05_H_1	B2	30	Trachea	Regressive	M	Former	FALSE	
+P06	High	P06_H_1	B3	8.6	Segmental	Progressive	F	Current	FALSE	
+P07	High	P07_H_1	B1	12.7	Trachea	Regressive	M	Former	FALSE	
+P08	High	P08_H_1	B2	4.5	Segmental	Progressive	M	Current	FALSE	
+P09	High	P09_H_1	B3	12.7	Trachea	Regressive	F	Former	FALSE	
+P10	High	P10_H_1	B1	22.7	Segmental	Progressive	M	Current	FALSE	
+P11	High	P11_H_1	B2	4.6	Trachea	Regressive	M	Former	FALSE	
+P12	High	P12_H_1	B4	21.1	Segmental	Progressive	F	Current	FALSE	
+P13	High	P13_H_1	B4	4.6	Trachea	Regressive	M	Former	FALSE	
+P14	High	P14_H_1	B4	17.1	Segmental	Progressive	M	Current	FALSE	
+P15	High	P15_H_1	B4	19.3	Trachea	Regressive	F	Former	FALSE	
+P16	High	P16_H_1	B4	23.9	Segmental	Progressive	M	Current	FALSE	
+P17	High	P17_H_1	B4	20.4	Trachea	Regressive	M	Former	FALSE	
+P11	Cancer	P11_C_1	B4	4.5	Segmental		M	Former	FALSE	
+P12	Cancer	P12_C_1	B4	23.9	Trachea		F	Current	FALSE	
+P13	Cancer	P13_C_1	B4	21	Segmental		M	Former	FALSE	
+P14	Cancer	P14_C_1	B4	10.1	Trachea		M	Current	FALSE	
+P15	Cancer	P15_C_1	B4	13.5	Segmental		F	Former	FALSE	
+P16	Cancer	P16_C_1	B4	18.6	Trachea		M	Current	FALSE	
+P17	Cancer	P17_C_1	B4	17.6	Segmental		M	Former	FALSE	
+P18	Cancer	P18_C_1	B4	7	Trachea		F	Current	FALSE	
+P19	Cancer	P19_C_1	B4	16.7	Segmental		M	Former	FALSE	
+P20	Cancer	P20_C_1	B4	12.3	Trachea		M	Current	FALSE	
+		CTRL_1	B1						TRUE	extraction
+		CTRL_2	B2						TRUE	PCR
+		CTRL_3	B3						TRUE	no-template
+		CTRL_4	B4						TRUE	paraffin
+		CTRL_5	B1						TRUE	extraction
+		CTRL_6	B2						TRUE	PCR
+		CTRL_7	B3						TRUE	no-template
+		CTRL_8	B4						TRUE	paraffin

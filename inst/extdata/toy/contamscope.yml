@@ -1,0 +1,24 @@
+project: toy
+sample_sheet: sample_sheet.tsv
+columns: {sample_code: sample_code, group: group, is_control: is_control, patient: patient, batch: batch,
+          control_type: control_type, dna_conc: dna_conc, site: site}
+groups: [Normal, Low, High, Cancer]
+comparisons:
+  - {id: outcome, column: outcome, levels: [Progressive, Regressive], subset_group: High, matched_normal: true}
+variables: [sex, smoking]
+site: {proximal: [Trachea]}
+classifications:
+  - {id: short_A_R1, platform: Short-read, adapter: generic_tsv, path: counts_short_A_R1.tsv, classifier: A, reference: R1}
+  - {id: short_A_R2, platform: Short-read, adapter: generic_tsv, path: counts_short_A_R2.tsv, classifier: A, reference: R2}
+  - {id: short_B_R1, platform: Short-read, adapter: generic_tsv, path: counts_short_B_R1.tsv, classifier: B, reference: R1}
+  - {id: short_B_R2, platform: Short-read, adapter: generic_tsv, path: counts_short_B_R2.tsv, classifier: B, reference: R2}
+  - {id: long_A_R1, platform: Long-read, adapter: generic_tsv, path: counts_long_A_R1.tsv, classifier: A, reference: R1}
+  - {id: long_A_R2, platform: Long-read, adapter: generic_tsv, path: counts_long_A_R2.tsv, classifier: A, reference: R2}
+  - {id: long_B_R1, platform: Long-read, adapter: generic_tsv, path: counts_long_B_R1.tsv, classifier: B, reference: R1}
+  - {id: long_B_R2, platform: Long-read, adapter: generic_tsv, path: counts_long_B_R2.tsv, classifier: B, reference: R2}
+filter:
+  min_reads_taxon: 10
+  min_lib_reads: 70
+  remove_genera: [Bradyrhizobium]
+  decontam: {method: auto, threshold: 0.1, levels: [genus]}
+out_dir: results
