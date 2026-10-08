@@ -93,20 +93,23 @@ columns: {sample_code: sample_code, group: Histology_Grade, patient: patient_id,
           is_control: is_control, control_type: Sample_Type, dna_conc: DNA_Conc}
 groups: [Normal, Low Grade, High Grade, LUSC]
 comparisons:                      # optional extra comparisons (e.g. outcome, matched Normal)
-  - {id: prog_reg, column: Outcome, levels: [Progressive, Regressive], subset: {group: High Grade}}
+  - {id: prog_reg, column: Outcome, levels: [Progressive, Regressive], subset_group: High Grade}
   - {id: prog_matched_normal, column: Outcome, levels: [Progressive], matched_normal: true}
 classifications:
   - {id: V3V4_dada2_eHOMD, platform: V3/V4, adapter: ampliseq_dada2, path: V3V4/Reports/dada_HOMD_v3v4,
      classifier: DADA2, reference: eHOMD}
 filter: {min_reads_taxon: 10, min_lib_reads: 70, remove_genera: [Bradyrhizobium],
-         decontam: {method: auto, threshold: 0.1, level: genus}}
+         decontam: {method: auto, threshold: 0.1, levels: [genus], libraries: groups}}
 enrichment_fold: 5
 top_n: 10
 out_dir: results/contamscope
 ```
 
-`decontam.method: auto` chooses the method from the data: `combined` when `dna_conc` is present, otherwise
-`prevalence`.
+`decontam.method: auto` chooses the method from the data: `combined` when at least 3 non-control libraries scored
+by decontam have a positive `dna_conc`, otherwise `prevalence`. `levels` lists the ranks decontam scores (any of the
+seven ranks). `libraries: groups` scores the grouped tissue libraries and the controls; `libraries: all` scores every
+library of the output that is in the sample sheet. A comparison entry takes only `id`, `column`, `levels`,
+`subset_group` and `matched_normal`; any other key stops `cs_config`.
 
 ### 4.3 Functions
 
@@ -115,14 +118,14 @@ The functions run in this order:
 | Step | Function | Output |
 |---|---|---|
 | Template | `cs_init(dir)` | Writes the config template. |
-| Read | `cs_read(config)` | Runs the adapters and returns a `cs_project`. |
-| Validate | `cs_check(project)` | Stops on a missing group or control, sample codes that do not match the sheet, an empty or HTML taxonomy file, or an empty lineage. Warns when an optional field is missing. |
-| Filter | `cs_filter(project)` | Filtered tables plus the reads removed at each step (non-bacterial/unassigned, taxon below the read minimum, removed genera, decontam, libraries below depth). The steps must add up to 100% of tissue reads. |
-| Controls | `cs_decontam(project)` | Prevalence or combined decontam at the chosen level; the threshold table (0.01 / 0.1 / 0.5: features flagged and the share of tissue reads they carry); tissue:control ratio classes (tissue-enriched ≥ fold, shared, control-dominant); correlation of each taxon with DNA concentration. |
+| Read | `cs_read(config)` | Runs the adapters and returns a `cs_project`. Output libraries absent from the sheet are ignored and noted, as are sheet libraries absent from an output and group values that are neither groups nor controls; it stops only when no library of an output matches the sheet. |
+| Validate | `cs_check(project)` | Stops on a missing group or control, an empty lineage or one without any genus, a precomputed decontam method without a decontaminated table, and a comparison column, `subset_group`, variable or site column that does not exist (naming it and the sheet). Empty or HTML taxonomy files stop at `cs_read`. Warns when an optional field is missing. |
+| Filter | `cs_filter(project)` | Filtered tables plus the reads removed at each step (non-bacterial/unassigned, taxon below the read minimum, removed genera, decontam, libraries below depth, retained). Retained counts only the analysis libraries; the reads of tissue libraries below `min_lib_reads` are the 'libraries below depth' step. The steps must add up to 100% of tissue reads. |
+| Controls | `cs_decontam(project)` | Scores exactly what the filter scored (the table after the read minimum and removed genera, on the decontam libraries, at each configured level) with the method the filter applied plus prevalence for comparison (with `precomputed` or `none`, prevalence and, when the data allow it, combined); the threshold table (0.01 / 0.1 / 0.5: features flagged and the share of tissue reads they carry); tissue:control ratio classes (tissue-enriched ≥ fold, shared, control-dominant); correlation of each taxon with DNA concentration. |
 | Composition | `cs_summary(project)` | Top-N per group; core (present in every group) ranked by abundance × prevalence; beneath-the-dominant layer (ranks N+1 to 2N) with tissue-enrichment flags; balanced resampling of the top-N share; genus sets for the intersections; comparison sets. |
 | Robustness | `cs_robust(project)` | A findings × classifications grid (holds / does not hold); median Bray–Curtis agreement of the same library between classifications; cross-platform pairs (shared genera, Spearman ρ over genera detected on both, paired versus unpaired Bray–Curtis). |
 | Confounding | `cs_confound(project)` | Single-variable PERMANOVA R² for each variable; a per-patient re-check of every library-level finding (patients with ≥ 1 library meeting the condition); for each signal, the share of it in one batch and in one patient; a proximal/distal gradient when a site column is given. |
-| Verify | `cs_verify(project)` | Calls `inst/verify/verify.py`, which recounts libraries, genera, top genus, core, the shares behind each finding and read conservation from the raw tables using separate code. Returns a pass/fail table. |
+| Verify | `cs_verify(project, dir)` | Calls `inst/verify/verify.py` on the output folder `dir`. From the raw tables, with separate code, it recomputes per classification and group the libraries, genera, median reads, top genus and its abundance, the core, the genera shared by all groups but the last, the high-load shares, and every read-accounting step (and that the steps add up to 100%). It does not recompute decontam scores, the robustness verdicts or the per-patient checks; it takes decontam's removals as given. Returns a pass/fail table and records the outcome in `run_log.txt`. |
 | All | `cs_run(config)` | Runs every step and writes the outputs. |
 
 **Adapters (sub-project 1):**
@@ -140,7 +143,7 @@ All outputs go to one folder per run, `out_dir/<date>_<project>/`:
 - CSVs for each step;
 - `findings.json`. Each entry has `id`, `value`, `unit`, `classification`, `group`, `source` (the function and the
   CSV) and `verified` (true/false). Figures and the report read only from this file;
-- `run_log.txt`, holding the config hash, package versions and any warnings.
+- `run_log.txt`, holding the config hash, package versions, any warnings and notes, and the verification outcome.
 
 ### 4.5 Error handling
 
@@ -158,7 +161,7 @@ All outputs go to one folder per run, `out_dir/<date>_<project>/`:
   - (b) a genus that dominates the controls but is tissue-like, which must not be flagged by the combined method;
   - (c) a signal carried by one patient, which must be marked patient-clustered;
   - (d) a signal confined to one batch, which must be marked batch-concentrated;
-  - (e) a taxonomy file that is empty or HTML, which `cs_check` must stop on.
+  - (e) a taxonomy file that is empty or HTML, which `cs_read` must stop on.
 - **Independent verification:** `verify.py` must agree with the engine on the toy dataset.
 - **Acceptance:** the LUSC run reproduces the 86 verified LUSC numbers.
 

@@ -3,7 +3,9 @@
 Exploratory taxonomy and contaminant assessment for low-biomass microbiome data. It reads several pipelines'
 outputs into one format and applies one filter. It then assesses the negative controls (decontam prevalence or
 combined with DNA concentration), summarises composition along the sample groups, and checks every finding across
-classifications, patients and batches. Every number is recomputed independently.
+classifications, patients and batches. An independent Python script recomputes, from the raw tables, the libraries,
+genera, median reads, top genera, core, shared genera, high-load shares and every read-accounting step; decontam
+scores, the robustness verdicts and the per-patient checks are not recomputed.
 
 ## Install
 ```r
