@@ -1,0 +1,60 @@
+---
+name: contamscope
+description: Use when exploring taxonomy or assessing contaminants in low-biomass microbiome data (16S amplicon or shotgun) with negative controls, when setting up or running the contamscope R package, when writing findings from its outputs (robust_grid.csv, per_patient.csv, decontam_classes.csv, findings.json), or when editing a taxonomy/contaminant report the user has already edited.
+---
+
+# contamscope
+
+## Overview
+contamscope (R package; repo `<repo>`, design in `docs/specs/`) runs the exploratory taxonomy and contaminant assessment that comes before formal statistics. Its numbers are verified; the risk is in **reading** them. Agreement between classifications is not robustness, and a larger share in the controls is not contamination.
+
+## 1. Before running — ask, do not choose
+These choices change every result. Put them to the user as one question with your recommendation, and wait for the answer before `cs_run` (unless the user has already stated them or said "use the defaults"):
+1. Principal classification per platform (classifier + reference) and the sensitivity one.
+2. Groups and their order (the first is the reference group); comparisons (e.g. outcome, matched Normal).
+3. Filter: `min_reads_taxon`, `min_lib_reads`, `remove_genera`.
+4. Decontam: method (`auto` uses DNA concentration when present), threshold, levels (genus/species), libraries.
+
+Then: `cs_init()` → fill the config → `cs_check()` (fix every error it names) → `cs_run()`. Check `verify_log.txt`: report "N of M checks passed"; a failed check is a bug to fix before writing anything.
+
+## 2. Writing a finding — the required template
+Every finding you state (bullet, abstract, email, report) has all four parts, taken from the output files:
+- **Claim** with the number (from `findings.json` or the CSV, never from memory).
+- **Classifications:** the `robust_grid.csv` verdict.
+- **Patients:** the `per_patient.csv` row for that statement — `holds_per_patient`, `top_patient`, `top_patient_share`.
+- **Batch:** `batch_concentrated`, `top_batch` from the same row.
+
+If `patient_clustered` or `batch_concentrated` is TRUE, the finding is written as that ("carried by one patient", "confined to batch B4"), not as a group difference — whatever the classification verdict says. `top`/`dominance` statements have no per-patient row; say so.
+
+`per_patient.csv` columns (shares are 0–1, quote as %): `top_patient_share` = share of the signal from the top patient; `top_batch_signal_share` = share of the signal from the top batch; `top_batch_library_share` = that batch's share of the group's libraries (the comparison point, not a signal share).
+
+Compact form for bullets and emails — one line per finding: *Claim + number (classifications; patients; batch)*, e.g. "*Haemophilus* >10% in 33% of High libraries — all 8 classifications, but one patient (P01, 90% of signal); not batch-bound."
+
+## 3. Reading controls and decontam
+
+| Output | Means | Does NOT mean |
+|---|---|---|
+| `control-dominant` (larger share in controls) | present in the controls; relative shares in low-input controls are inflated | contaminant — never remove on this alone |
+| `p_combined` < threshold | prevalence + DNA-concentration evidence of reagent DNA | — remove (the filter already did) |
+| `rho_dna_conc` **negative** | share falls as DNA rises → reagent-like | — |
+| `rho_dna_conc` **positive** | share rises with DNA → tissue-like; argues *against* contamination | evidence for contamination |
+| genus in controls but not flagged | keep; analyse with and without it (sensitivity) | silent removal |
+
+Two platforms disagreeing on the same specimens points to contamination first. Read richness only together with depth (`groups.csv` median_reads).
+
+## 4. Writing style
+Description directly under each heading; italic taxon names; British English unless told otherwise; paragraphs headed *Biological interpretation* in red and labelled exploratory; decisions left open as «…».
+
+## 5. Editing a report the user has edited
+- Never regenerate it from the script; edit the user's latest file only.
+- Write a **new versioned file** (`…_round2.docx`); never overwrite theirs.
+- Every insertion/deletion/format change is a tracked change with **author = the user's name** (ask once if unknown) — never "Claude".
+- The edit is exactly the requested content; offer any further paragraph (e.g. an interpretation) in your reply for the user to accept.
+- Check: rejecting all changes gives back the previous version's text.
+REQUIRED SUB-SKILL: the docx skill for the XML editing; manuscript-review for the final pass.
+
+## Red flags — stop
+- "Robust in all 8 classifications" with no per-patient or batch column quoted.
+- "Probably a contaminant" from a share or a class label.
+- Choosing a principal reference or threshold yourself "to save time" and calling it provisional.
+- An edited .docx about to be regenerated, overwritten, or signed "Claude".
