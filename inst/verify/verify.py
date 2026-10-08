@@ -79,8 +79,9 @@ for cid, method in P["methods"].items():
             continue
         check(f"{cid}|{grp}|median_reads", float(depth[gl].median()))
         if len(gen) == 0:
+            # the engine emits top-genus findings only when the group has a top genus; if it did, that disagrees
             for suffix in ("top_genus", "top_genus_pct"):
-                rows.append({"id": f"{cid}|{grp}|{suffix}", "independent": "", "pipeline": "", "pass": "FALSE"})
+                check(f"{cid}|{grp}|{suffix}", "")
             continue
         mean = rel[gl].mean(axis=1).sort_values(ascending=False, kind="mergesort")
         check(f"{cid}|{grp}|top_genus", mean.index[0])

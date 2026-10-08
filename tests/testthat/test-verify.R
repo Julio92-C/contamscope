@@ -25,7 +25,7 @@ test_that("a tampered finding is caught", {
 test_that("a missing interpreter gives a warning, not an error, and leaves the project unverified", {
   p <- suppressMessages(suppressWarnings(cs_run(toy_config(), out_dir = tempfile("csmiss"), verify = FALSE, permutations = 99)))
   p$config$verify$python <- "nonexistent_py_xyz"
-  expect_warning(p2 <- cs_verify(p, p$out_dir), "did not run")
+  expect_warning(p2 <- cs_verify(p, p$out_dir), "did not run.*not found")
   expect_null(p2$verify)
   expect_true(file.exists(file.path(p$out_dir, "verify_log.txt")))
 })
@@ -40,8 +40,44 @@ test_that("stale verification results and flags do not survive a run that did no
   fj[[2]]$verified <- FALSE
   jsonlite::write_json(fj, fpath, auto_unbox = TRUE, pretty = TRUE, digits = NA, na = "null")
   p$config$verify$python <- "nonexistent_py_xyz"
-  expect_warning(cs_verify(p, p$out_dir), "did not run")
+  expect_warning(cs_verify(p, p$out_dir), "did not run.*not found")
   expect_false(file.exists(res))
   fj <- jsonlite::read_json(fpath)
   expect_false(any(vapply(fj, function(f) is.logical(f$verified) && !is.null(f$verified) && !is.na(f$verified), TRUE)))
+})
+
+# minimal hand-built output directory in the formats cs_write produces; groups A and B, method "prevalence".
+# B's only reads have no genus, so B has libraries but no genera; with a_genus = FALSE so do A's.
+make_nogenus_dir <- function(a_genus) {
+  d <- tempfile("csnogen"); st <- file.path(d, "standard"); dir.create(st, recursive = TRUE)
+  wtsv <- function(x, f) utils::write.table(x, file.path(st, f), sep = "	", quote = FALSE, row.names = FALSE, na = "")
+  wtsv(data.frame(sample_code = c("a1", "a2", "b1"), group = c("A", "A", "B"), is_control = FALSE,
+                  patient = c("p1", "p2", "p3"), batch = "1", dna_conc = 1), "samples.tsv")
+  jsonlite::write_json(list(groups = I(c("A", "B")), min_reads_taxon = 1, min_lib_reads = 1, remove_genera = I(character(0)),
+                            high_load = 0.5, top_n = 5, enrichment_fold = 2, fold_change = 2, seed = 1,
+                            methods = list(x = "prevalence")),
+                       file.path(st, "params.json"), auto_unbox = TRUE, pretty = TRUE, digits = NA, na = "null")
+  wtsv(data.frame(feature = c("f1", "f2"), a1 = c(10, 0), a2 = c(10, 0), b1 = c(0, 5)), "x_counts.tsv")
+  wtsv(data.frame(feature = c("f1", "f2"), domain = "Bacteria", phylum = "P", class = "C", order = "O", family = "F",
+                  genus = c(if (a_genus) "G1" else "", ""), species = c(if (a_genus) "G1 s" else "", "")), "x_lineage.tsv")
+  writeLines(character(0), file.path(st, "x_removed.txt"))
+  f <- function(id, value) list(id = id, value = value)
+  fj <- if (a_genus) list(f("x|A|libraries", 2), f("x|A|genera", 1), f("x|A|top_genus", "G1"), f("x|A|top_genus_pct", 100))
+        else list(f("x|A|libraries", 2), f("x|A|genera", 0))
+  fj <- c(fj, list(f("x|B|libraries", 1), f("x|B|genera", 0)))
+  jsonlite::write_json(fj, file.path(d, "findings.json"), auto_unbox = TRUE, pretty = TRUE, digits = NA, na = "null")
+  d
+}
+
+test_that("verify.py reports only findings that exist (a group with libraries but no genera)", {
+  skip_if_not(has_py(), "no Python available")
+  for (a_genus in c(TRUE, FALSE)) {
+    d <- make_nogenus_dir(a_genus)
+    p <- suppressMessages(suppressWarnings(cs_verify(list(config = list(verify = list())), d)))
+    expect_false(is.null(p$verify))
+    expect_false("x|B|top_genus" %in% p$verify$id)
+    expect_false("x|B|top_genus_pct" %in% p$verify$id)
+    expect_equal("x|A|top_genus" %in% p$verify$id, a_genus)
+    expect_true(all(p$verify$pass), info = paste(p$verify$id[!p$verify$pass], collapse = "; "))
+  }
 })
