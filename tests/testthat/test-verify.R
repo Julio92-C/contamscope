@@ -12,6 +12,8 @@ test_that("the independent re-computation agrees with the engine on the toy data
   fj <- jsonlite::read_json(file.path(p$out_dir, "findings.json"))
   checked <- Filter(function(f) !is.null(f$verified), fj)
   expect_true(all(vapply(checked, function(f) isTRUE(f$verified), TRUE)))
+  log <- readLines(file.path(p$out_dir, "run_log.txt"))
+  expect_true(any(log == sprintf("verification: %d of %d checks passed", nrow(p$verify), nrow(p$verify))))
 })
 
 test_that("a tampered finding is caught", {
@@ -28,6 +30,8 @@ test_that("a tampered finding is caught", {
   expect_false(p$verify$pass[p$verify$id == "short_A_R1|High|libraries"])
   expect_false(p$verify$pass[p$verify$id == "short_A_R1|steps|decontam|pct"])
   expect_false(p$verify$pass[p$verify$id == "short_A_R1|steps|sum_pct"])
+  log <- readLines(file.path(p$out_dir, "run_log.txt"))
+  expect_true(any(grepl("^verification: [0-9]+ of [0-9]+ checks passed; failed: .*short_A_R1[|]High[|]libraries", log)))
   expect_true(p$verify$pass[p$verify$id == "short_A_R2|steps|sum_pct"])
 })
 
@@ -36,6 +40,7 @@ test_that("a missing interpreter gives a warning, not an error, and leaves the p
   p$config$verify$python <- "nonexistent_py_xyz"
   expect_warning(p2 <- cs_verify(p, p$out_dir), "did not run.*not found")
   expect_null(p2$verify)
+  expect_true(any(grepl("^verification: did not run", readLines(file.path(p$out_dir, "run_log.txt")))))
   expect_true(file.exists(file.path(p$out_dir, "verify_log.txt")))
 })
 

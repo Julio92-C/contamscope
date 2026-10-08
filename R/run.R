@@ -20,12 +20,15 @@ cs_verify <- function(project, dir) {
     suppressWarnings(system2(parts[1], c(parts[-1], shQuote(script), shQuote(dir)), stdout = TRUE, stderr = TRUE)),
     error = function(e) conditionMessage(e))
   writeLines(log, file.path(dir, "verify_log.txt"))
+  run_log <- function(line) cat(line, "
+", sep = "", file = file.path(dir, "run_log.txt"), append = TRUE)
   if (!file.exists(res)) {
     fpath <- file.path(dir, "findings.json")
     fj <- jsonlite::read_json(fpath)
     for (i in seq_along(fj)) fj[[i]]["verified"] <- list(NULL)
     jsonlite::write_json(fj, fpath, auto_unbox = TRUE, pretty = TRUE, digits = NA, na = "null")
     last <- utils::tail(log[nzchar(log)], 1)
+    run_log("verification: did not run (see verify_log.txt)")
     warning("cs_verify: the verification did not run (see verify_log.txt)",
             if (length(last)) paste0(": ", last), call. = FALSE)
     return(project)
@@ -40,6 +43,8 @@ cs_verify <- function(project, dir) {
   }
   jsonlite::write_json(fj, fpath, auto_unbox = TRUE, pretty = TRUE, digits = NA, na = "null")
   message(sprintf("cs_verify: %d of %d checks passed", sum(v$pass), nrow(v)))
+  run_log(paste0(sprintf("verification: %d of %d checks passed", sum(v$pass), nrow(v)),
+                 if (any(!v$pass)) paste0("; failed: ", paste(v$id[!v$pass], collapse = "; "))))
   if (any(!v$pass)) warning("cs_verify: failed checks: ", paste(v$id[!v$pass], collapse = "; "), call. = FALSE)
   project$verify <- v
   project
