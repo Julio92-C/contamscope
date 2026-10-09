@@ -46,7 +46,7 @@ author: Julio Cesar Ortega Cambara      # required; "Claude" or empty is refused
 date: 2026-10-09T12:00:00Z              # optional; default: now (UTC)
 edits:
   - replace: {in: "Tissue signal versus control", old: "more abundant in the controls",
-              new: "a larger share of the reads in the controls", nth: 0}
+              new: "a larger share of the reads in the controls", nth: 1}
   - insert: {in: "as B, applied to both platforms", after: "with the current references",
              text: "; on V3/V4, decontam combined"}
   - paragraph_after: {anchor: "The curves flatten", like: "The curves flatten",
@@ -63,14 +63,14 @@ Text markup: `*italic*` and `**bold**`. `colour` (a name or `RRGGBB`) is optiona
 |---|---|
 | `replace` | Tracked deletion of `old` and tracked insertion of `new`. `old` may span runs. When `old` lies inside an earlier insertion, the deletion is a `w:del` nested in that `w:ins`, and the enclosing `w:ins` is split around the new insertion. New runs take the formatting of the first replaced run, minus italic and bold, plus the markup. |
 | `insert` | Tracked insertion right after `after`, formatted like the run it follows. |
-| `paragraph_after` | New paragraph after the `anchor` paragraph. The paragraph mark and runs are tracked insertions. Paragraph properties are copied from `like` (default: the anchor), without the style override. |
+| `paragraph_after` | New paragraph after the `anchor` paragraph. The paragraph mark and runs are tracked insertions. Paragraph properties (including its style) are copied from `like` (default: the anchor), minus section properties and the paragraph-mark run properties; new runs take the formatting of the first run of `like`. |
 | `delete_paragraph` | Every live run is wrapped in `w:del`, and the paragraph mark is marked deleted. |
 | `recolour` | Tracked format change: the new colour plus a `w:rPrChange` holding the old run properties. It applies to the whole paragraph, or to `text` within it. |
 | `cell` | Tracked insertion at the end of the cell at (row containing `row`, column index or header text) of the table whose caption contains `table`. |
 | `figure` | Replaces the image file of the picture under the caption containing `caption`. Word cannot track this, so it is listed as **untracked** in the round log. |
 
 `in` / `anchor` / `table` / `caption` must match exactly one paragraph, table or figure. `old` / `after` must match
-exactly once in that paragraph unless `nth` is given. All edits are resolved against the input document first; any
+exactly once in that paragraph unless `nth` is given. `nth` and a numeric `column` count from 1 (`nth: 2` is the second occurrence). The round date must differ from every revision date already in the document. All edits are resolved against the input document first; any
 failure stops the run with every problem listed and no file written.
 
 ## 4. Safety and validation
