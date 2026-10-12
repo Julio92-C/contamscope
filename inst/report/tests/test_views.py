@@ -67,3 +67,20 @@ def test_classify_separates_ours_splits_and_foreign():
 def test_chars_by_revision_key(report):
     counts = chars_by_revision_key(read_docx(report).root)
     assert counts[(AUTHOR, EARLIER)] == len("inserted by the author earlier")
+
+
+def test_classify_split_needs_same_tag_original():
+    before = _body(el("p"))
+    before[0][0].append(el("ins", id=1, author=AUTHOR, date=EARLIER))
+    before[0][0].append(el("rPrChange", id=2, author="Rev", date=EARLIER))
+    after = _body(el("p"))
+    p = after[0][0]
+    p.append(el("ins", id=1, author=AUTHOR, date=EARLIER))
+    p.append(el("rPrChange", id=2, author="Rev", date=EARLIER))
+    p.append(el("del", id=5, author=AUTHOR, date=EARLIER))          # no earlier w:del: foreign
+    p.append(el("rPrChange", id=6, author="Rev", date=EARLIER))     # copy of id 2: split
+    p.append(el("rPrChange", id=7, author=AUTHOR, date=EARLIER))    # no earlier rPrChange under this key
+    ours, splits, foreign = classify(before, after, "Me", "2026-10-09T12:00:00Z")
+    assert ours == []
+    assert [e.get(W + "id") for e in splits] == ["6"]
+    assert [e.get(W + "id") for e in foreign] == ["5", "7"]

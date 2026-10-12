@@ -34,8 +34,8 @@ edits:
 
 `in` / `anchor` / `table` / `caption` must match one paragraph; `old` / `after` / `text` must occur once in it
 unless `nth` is given (counted from 1; a numeric `column` also counts from 1). `*italic*` and `**bold**` work in
-new text, and `\*` gives a literal asterisk (in single-quoted or unquoted YAML text; inside double quotes write
-`\*`); `colour` is red, black, blue, green
+new text, and `\*` gives a literal asterisk (in unquoted or single-quoted YAML text write `\*`; inside double
+quotes write `\\*`, because YAML rejects `\*` there); `colour` is red, black, blue, green
 or RRGGBB. Edits are applied in file order on a copy of the document; each edit's snippets are matched against the
 text as the earlier edits left it, so a second edit to the same paragraph needs an `in` snippet the first did not
 change. If any edit fails, every problem is listed and no file is written.

@@ -6,7 +6,8 @@ from conftest import ROUND_AUTHOR, tiny_png
 from contamscope_report.docx_io import image_part, read_docx
 from contamscope_report.edits import EditsError, apply_edits, load_edits
 from contamscope_report.locate import find_figure
-from contamscope_report.ooxml import R, W
+from contamscope_report.ooxml import R, W, el
+from contamscope_report.track import Tracker
 from contamscope_report.validate import accept_all
 
 GOOD = f"""
@@ -36,6 +37,21 @@ def test_load_good_file(tmp_path):
     assert spec.date == "2026-10-09T12:00:00Z"
     assert [k for k, _ in spec.edits][:2] == ["replace", "insert"]
     assert spec.base_dir == tmp_path
+
+
+def test_double_quoted_escaped_asterisk(tmp_path):
+    text = (
+        f"author: {ROUND_AUTHOR}\n"
+        "date: 2026-10-09T12:00:00Z\n"
+        "edits:\n"
+        '  - replace: {in: "flatten", old: "curves", new: "x \\\\* y"}\n'
+    )
+    spec = load_edits(write(tmp_path, text))
+    new = spec.edits[0][1]["new"]
+    assert new == r"x \* y"
+    runs = Tracker(el("document"), "A", "2026-10-09T12:00:00Z").runs_for(new)
+    assert "".join(t.text for r in runs for t in r.iter(W + "t")) == "x * y"
+    assert not any(r.find(f"{W}rPr/{W}i") is not None for r in runs)
 
 
 def test_schema_problems_are_all_listed(tmp_path):
