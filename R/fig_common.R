@@ -1,0 +1,127 @@
+# Shared figure helpers: palette, labels, theme, panel assembly
+
+# Taxon colours: Okabe-Ito (without black), then Paul Tol muted and light
+.CS_COLOURS <- c("#E69F00", "#56B4E9", "#009E73", "#F0E442", "#0072B2", "#D55E00", "#CC79A7",
+                 "#332288", "#88CCEE", "#44AA99", "#117733", "#999933", "#DDCC77", "#CC6677", "#882255", "#AA4499",
+                 "#77AADD", "#EE8866", "#BBCC33", "#FFAABB")
+.CS_GREY_REST <- "#9E9E9E"
+.CS_OTHER <- "#DDDDDD"
+.CS_OTHER_NAME <- "Other"
+.CS_GROUP_COLOURS <- c("#4DAF4A", "#377EB8", "#FF7F00", "#E41A1C", "#984EA3", "#A65628", "#F781BF", "#999999")
+
+.by_mean <- function(m) names(m)[order(-m, names(m))]
+
+# Mean relative abundance of each taxon at one rank, averaged over every classification (absent = 0).
+# which = "analysis": filtered table, analysis libraries; "controls": prokaryote table, control libraries.
+.rank_means <- function(project, rank, which = c("analysis", "controls")) {
+  which <- match.arg(which)
+  v <- list()
+  for (id in names(project$filtered)) {
+    fo <- project$filtered[[id]]
+    libs <- if (which == "analysis") fo$analysis_libs else fo$controls
+    tab <- if (which == "analysis") fo$filt else fo$raw
+    libs <- intersect(libs, colnames(tab$counts))
+    if (!length(libs)) next
+    m <- cs_rank(tab, rank, libs)
+    v[[id]] <- if (nrow(m)) rowMeans(cs_rel(m)) else numeric(0)
+  }
+  taxa <- sort(unique(unlist(lapply(v, names))))
+  if (!length(taxa)) return(stats::setNames(numeric(0), character(0)))
+  stats::setNames(vapply(taxa, function(t) mean(vapply(v, function(x) if (t %in% names(x)) x[[t]] else 0, 0)), 0), taxa)
+}
+
+.assign_colours <- function(taxa, rank, pinned) {
+  if (!length(taxa)) return(data.frame(taxon = character(0), rank = character(0), order = integer(0),
+                                       colour = character(0), source = character(0), stringsAsFactors = FALSE))
+  col <- stats::setNames(rep(.CS_GREY_REST, length(taxa)), taxa)
+  src <- stats::setNames(rep("auto", length(taxa)), taxa)
+  pin <- intersect(names(pinned), taxa)
+  col[pin] <- toupper(unlist(pinned[pin])); src[pin] <- "pinned"
+  free <- setdiff(.CS_COLOURS, toupper(unlist(pinned)))
+  rest <- setdiff(taxa, pin)
+  k <- seq_len(min(length(rest), length(free)))
+  col[rest[k]] <- free[k]
+  data.frame(taxon = taxa, rank = rank, order = seq_along(taxa), colour = unname(col), source = unname(src),
+             stringsAsFactors = FALSE)
+}
+
+# One taxon -> colour map for the whole project (spec §5)
+cs_palette <- function(project) {
+  .need(project, "summary", "cs_palette", "cs_summary")
+  N <- project$config$top_n; pinned <- project$config$palette %||% list()
+  ord <- function(rank, tops) {
+    tissue <- .by_mean(.rank_means(project, rank, "analysis"))
+    ctrl <- .by_mean(.rank_means(project, rank, "controls"))
+    first <- if (length(tops)) intersect(tissue, tops) else tissue
+    unique(c(first, setdiff(utils::head(ctrl, N), first), tissue, ctrl))
+  }
+  tops <- unique(unlist(lapply(project$summary, function(s) s$top$genus[s$top$mean_rel > 0])))
+  out <- .assign_colours(ord("genus", tops), "genus", pinned)
+  sp <- ord("species", character(0))
+  if (length(sp)) out <- rbind(out, .assign_colours(sp, "species", pinned))
+  rownames(out) <- NULL
+  out
+}
+
+.group_colours <- function(cfg) {
+  g <- cfg$groups
+  col <- stats::setNames(rep_len(.CS_GROUP_COLOURS, length(g)), g)
+  gc <- cfg$group_colours %||% list()
+  if (length(gc)) col[names(gc)] <- toupper(unlist(gc))
+  col
+}
+
+.cs_labels <- function(cfg) utils::modifyList(list(sample = "sample", samples = "samples", control = "control",
+                                                    controls = "controls"), cfg$labels %||% list())
+
+.fill_labels <- function(text, labs) {
+  for (k in names(labs)) text <- gsub(paste0("{", k, "}"), labs[[k]], text, fixed = TRUE)
+  text
+}
+
+.cap1 <- function(x) paste0(toupper(substring(x, 1, 1)), substring(x, 2))
+
+# ggplot labels: taxon names italic, "Other" plain, `bold` taxa bold italic
+.italic <- function(x, plain = .CS_OTHER_NAME, bold = character(0))
+  as.expression(lapply(as.character(x), function(t)
+    if (t %in% plain) t else if (t %in% bold) bquote(bold(italic(.(t)))) else bquote(italic(.(t)))))
+
+# Colours for the taxa of one figure, in palette order; taxa missing from the palette are grey; Other last
+.taxon_colours <- function(taxa, pal) {
+  taxa <- unique(as.character(taxa))
+  known <- unique(pal$taxon[pal$taxon %in% setdiff(taxa, .CS_OTHER_NAME)])
+  col <- stats::setNames(pal$colour[match(known, pal$taxon)], known)
+  extra <- setdiff(taxa, c(known, .CS_OTHER_NAME))
+  col <- c(col, stats::setNames(rep(.CS_GREY_REST, length(extra)), extra))
+  if (.CS_OTHER_NAME %in% taxa) col <- c(col, stats::setNames(.CS_OTHER, .CS_OTHER_NAME))
+  col
+}
+
+.theme_cs <- function() ggplot2::theme_minimal(base_size = 11) +
+  ggplot2::theme(plot.title = ggplot2::element_text(hjust = 0.5, face = "bold"), legend.position = "top",
+                 panel.grid.minor = ggplot2::element_blank(),
+                 plot.background = ggplot2::element_rect(fill = "white", colour = NA))
+
+.panel_title <- function(cfg, id) {
+  cl <- cfg$classifications[[id]]
+  parts <- as.character(c(cl$classifier, cl$reference))
+  parts <- parts[!is.na(parts) & nzchar(parts)]
+  if (length(parts)) paste(parts, collapse = " + ") else id
+}
+
+.panel_chunks <- function(ids, size = 4) unname(split(ids, ceiling(seq_along(ids) / size)))
+.panel_grid <- function(n) if (n == 1) c(1, 1) else if (n == 2) c(1, 2) else c(2, 2)
+.fig_size <- function(n) { g <- .panel_grid(n); c(6.5 * g[2], 5.5 * g[1]) }   # width, height in inches
+
+.assemble <- function(plots, title, tags) {
+  g <- .panel_grid(length(plots))
+  patchwork::wrap_plots(plots, nrow = g[1], ncol = g[2], guides = "collect") +
+    patchwork::plot_annotation(title = title, tag_levels = list(tags),
+      theme = ggplot2::theme(plot.title = ggplot2::element_text(hjust = 0.5, face = "bold", size = 14))) &
+    ggplot2::theme(legend.position = "top")
+}
+
+.empty_panel <- function(text = "no data") ggplot2::ggplot() +
+  ggplot2::annotate("text", x = 0, y = 0, label = text) + ggplot2::theme_void()
+
+.safe_name <- function(x) gsub("[^A-Za-z0-9_-]", "", x)
