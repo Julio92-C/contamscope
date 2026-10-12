@@ -69,7 +69,7 @@ palette: {}                     # pinned taxon colours, e.g. {Streptococcus: "#1
 group_colours: {}               # e.g. {Normal: "#4DAF4A", Cancer: "#E41A1C"}
 ```
 
-`cs_config()` fills the defaults shown, and `cs_check()` reports unknown keys, colours that are not `#RRGGBB` and
+`cs_config()` fills the defaults shown and stops on unknown `labels` keys, colours that are not `#RRGGBB` and
 `group_colours` names that are not in `groups`. Data CSV columns stay generic (`sample`, `control`), whatever the
 labels.
 
@@ -77,10 +77,13 @@ labels.
 
 `cs_palette(project)` builds one taxon → colour map per project:
 
-- genera are ranked by mean relative abundance across the analysis (non-control) libraries, averaged over every
-  classification of every platform; ties broken alphabetically;
-- pinned colours from `palette` are taken first; the remaining genera take colours in rank order from a fixed
-  20-colour colour-blind-safe list; genera beyond it share one grey; "Other" is a light grey;
+- genera are put in one order: first the genera in any group's top N (any classification), by mean relative
+  abundance across the analysis (non-control) libraries averaged over every classification of every platform; then
+  the top N genera of the controls (by mean share in the control libraries) not already listed; then every other
+  genus; ties broken alphabetically. This way the dominant control genera get their own colours in figure 02;
+- pinned colours from `palette` are taken first; the remaining genera take colours in that order from a fixed
+  20-colour list built from colour-blind-safe sets (Okabe-Ito, Paul Tol muted and light); genera beyond it share
+  one grey; "Other" is a light grey;
 - species (when a species rank exists) get their own ranked map in the same way;
 - group colours: `group_colours`, else a fixed default set in group order.
 
@@ -98,7 +101,7 @@ in `figures.csv`. `{sample}`, `{samples}`, `{control}`, `{controls}` are the con
 | 01 | Rarefaction | genus richness against depth, one line per {sample} library, coloured by group | filtered tables, `vegan::rarefy` at fixed steps up to each library's depth |
 | 02 | {controls} composition | stacked genus bars, one bar per {control}; x label = code and reads; control types in the caption | {control} libraries, top N + Other |
 | 03 | {control} vs {sample} prevalence | paired horizontal bars (prevalence %, reads) for genera found in the {controls}; decontam-flagged genera marked | filtered tables, decontam classes |
-| 04 | Reads removed | one stacked bar per classification over the filter steps, summing to 100% of {samples} reads | filter steps |
+| 04 | Reads removed | one panel per platform: one stacked bar per classification over the filter steps, summing to 100% of {samples} reads | filter steps |
 | 05 | Top N per group | stacked mean relative abundance per group, top N + Other | top genera, genus by group |
 | 06 | Continuum stream | per-library composition ordered by group; taxa = union of each group's top N | filtered tables |
 | 07 | Core heatmap | core genera × groups, mean %, log10 colour scale, full group names | core |
@@ -130,8 +133,10 @@ testthat, on the package's toy dataset (no patient data):
 - **End to end:** `cs_figures()` writes every PNG, data CSV and `figures.csv`; PNGs are non-empty.
 - No image-snapshot tests.
 
-**Independent verification:** the pandas verifier gains a figures section that recomputes 04, 05 and 07 from the
-engine's CSVs and compares them with the data CSVs; results go to `verify_log.txt`.
+**Independent verification:** `inst/verify/verify_figures.py` (pandas, no shared code) recomputes figures 04, 05 and
+07 from the engine's CSVs (`filter_steps.csv`, `genus_by_group.csv`, `core.csv`) and compares them with the data
+CSVs. `cs_figures(verify = TRUE)` runs it when the project has an output folder from `cs_run()`; results go to
+`figures/verify_figures.csv` and `figures/verify_figures_log.txt`, and one line to `run_log.txt`.
 
 **LUSC acceptance (local):** run `cs_figures()` on the LUSC project; cross-check 04, 05 and 07 against the verified
 LUSC numbers; build a local contact sheet pairing the new figures with the round-8 report figures for the user's
