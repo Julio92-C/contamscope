@@ -1,5 +1,6 @@
 """Read and write a .docx in memory, keeping the zip entry order and compression."""
 import copy
+import posixpath
 import zipfile
 from dataclasses import dataclass
 
@@ -39,3 +40,18 @@ def write_docx(doc, path):
     with zipfile.ZipFile(path, "w") as z:
         for info in doc.infos:
             z.writestr(info, parts[info.filename], compress_type=info.compress_type)
+
+
+RELS = "word/_rels/document.xml.rels"
+
+
+def image_part(doc, rel_id):
+    """Zip part name of the image that relationship `rel_id` of the main document points to."""
+    rels = etree.fromstring(doc.parts[RELS])
+    for rel in rels:
+        if rel.get("Id") == rel_id:
+            if rel.get("TargetMode") == "External":
+                raise ValueError("the image is linked, not embedded, and cannot be swapped")
+            target = rel.get("Target")
+            return target.lstrip("/") if target.startswith("/") else posixpath.normpath(posixpath.join("word", target))
+    raise ValueError(f"relationship {rel_id} not found")

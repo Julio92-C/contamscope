@@ -121,3 +121,67 @@ class Tracker:
             raise EditError("nothing to insert")
         r = run_ending_at(p, e)
         self.place_after(r, self.runs_for(text, r.find(W + "rPr"), colour))
+
+    def paragraph_after(self, anchor, like, text, colour=None):
+        """New tracked paragraph after `anchor`, formatted like paragraph `like`."""
+        p = el("p")
+        src = like.find(W + "pPr")
+        ppr = copy.deepcopy(src) if src is not None else el("pPr")
+        for tag in ("rPr", "sectPr", "pPrChange"):
+            for x in ppr.findall(W + tag):
+                ppr.remove(x)
+        mark_rpr = el("rPr")
+        mark_rpr.append(self.mark("ins"))
+        ppr.append(mark_rpr)
+        p.append(ppr)
+        runs = live_runs(like)
+        ins = self.mark("ins")
+        ins.extend(self.runs_for(text, runs[0].find(W + "rPr") if runs else None, colour))
+        p.append(ins)
+        anchor.addnext(p)
+        return p
+
+    def delete_paragraph(self, p):
+        """Tracked deletion of every text run and of the paragraph mark."""
+        for r in live_runs(p):
+            self.wrap_del(r)
+        ppr = p.find(W + "pPr")
+        if ppr is None:
+            ppr = el("pPr")
+            p.insert(0, ppr)
+        rpr = ppr.find(W + "rPr")
+        if rpr is None:
+            rpr = el("rPr")
+            after = [x for x in (ppr.find(W + "sectPr"), ppr.find(W + "pPrChange")) if x is not None]
+            if after:
+                after[0].addprevious(rpr)
+            else:
+                ppr.append(rpr)
+        rpr_put(rpr, self.mark("del"))
+
+    def recolour(self, runs, colour):
+        """Tracked format change: new colour, with the old run properties kept in w:rPrChange."""
+        for r in runs:
+            if r.find(f"{W}rPr/{W}rPrChange") is not None:
+                raise EditError("this text already has a tracked format change; accept or reject it first")
+        for r in runs:
+            rpr = r.find(W + "rPr")
+            if rpr is None:
+                rpr = el("rPr")
+                r.insert(0, rpr)
+            old = copy.deepcopy(rpr)
+            rpr_set(rpr, "color", val=colour)
+            change = self.mark("rPrChange")
+            change.append(old)
+            rpr_put(rpr, change)
+
+    def cell(self, tc, text, colour=None):
+        """Tracked insertion at the end of the last paragraph of table cell `tc`."""
+        p = tc.findall(W + "p")[-1]
+        runs = live_runs(p)
+        if runs:
+            self.place_after(runs[-1], self.runs_for(text, runs[-1].find(W + "rPr"), colour))
+        else:
+            ins = self.mark("ins")
+            ins.extend(self.runs_for(text, None, colour))
+            p.append(ins)
