@@ -10,8 +10,11 @@ cd inst/report
 uv run contamscope-round path/report_round8.docx path/round9_edits.yml
 ```
 
-Writes `report_round9.docx` and `report_round9_log.md` next to the input. The input is never modified, and an
-existing output is refused. Exit code 0: all checks passed; 1: a check failed (the file is kept for inspection);
+Writes `report_round9.docx` and `report_round9_log.md` next to the input. The output name is the input's
+`_roundN` raised to `_roundN+1`, or `_round2` appended when there is no `_roundN`; `--out path.docx` chooses
+another name (its directory must exist). The log `<output>_log.md` always sits next to the output. The input is
+never modified, and an existing output (or an output equal to the input) is refused. Exit code 0: all
+checks passed; 1: a check failed (the file is kept for inspection);
 2: nothing written (problems listed).
 
 ### Edits file
@@ -30,7 +33,8 @@ edits:
 ```
 
 `in` / `anchor` / `table` / `caption` must match one paragraph; `old` / `after` / `text` must occur once in it
-unless `nth` (from 1) is given. `*italic*` and `**bold**` work in new text; `colour` is red, black, blue, green
+unless `nth` is given (counted from 1; a numeric `column` also counts from 1). `*italic*` and `**bold**` work in
+new text, and `\*` gives a literal asterisk; `colour` is red, black, blue, green
 or RRGGBB. If any edit cannot be applied, every problem is listed and no file is written.
 
 ### Checks

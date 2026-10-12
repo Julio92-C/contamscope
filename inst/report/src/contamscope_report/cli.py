@@ -30,6 +30,11 @@ def main(argv=None):
     ap.add_argument("--out", help="output .docx (default: next _roundN name)")
     ap.add_argument("--no-word", action="store_true", help="skip the check that Word opens the file")
     a = ap.parse_args(argv)
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(errors="replace")
+        except (AttributeError, ValueError):
+            pass
     inp = pathlib.Path(a.input)
     out = pathlib.Path(a.out) if a.out else next_round_path(inp)
     if out.resolve() == inp.resolve():
@@ -47,16 +52,26 @@ def main(argv=None):
         return _fail("no file written:\n  " + "\n  ".join(exc.problems))
     except (OSError, ValueError, zipfile.BadZipFile) as exc:
         return _fail(f"no file written: {exc}")
-    write_docx(work, out)
-    checks = run_checks(inp, out, spec.author, spec.date, word=not a.no_word)
-    after = read_docx(out).root
+    if not out.parent.is_dir():
+        return _fail(f"no file written: output directory {out.parent} does not exist")
+    try:
+        write_docx(work, out)
+    except OSError as exc:
+        out.unlink(missing_ok=True)           # out did not exist before this run
+        return _fail(f"no file written: {exc}")
     log = out.with_name(out.stem + "_log.md")
-    write_log(log, input_path=inp, output_path=out, author=spec.author, date=spec.date, applied=applied,
-              untracked=untracked, checks=checks, counts=revision_counts(after),
-              diff=accepted_diff(doc.root, after))
+    checks = run_checks(inp, out, spec.author, spec.date, word=not a.no_word)
+    try:
+        after = read_docx(out).root
+        write_log(log, input_path=inp, output_path=out, author=spec.author, date=spec.date, applied=applied,
+                  untracked=untracked, checks=checks, counts=revision_counts(after),
+                  diff=accepted_diff(doc.root, after))
+    except OSError as exc:
+        print(f"error: {exc}; the output was written and is kept: {out}", file=sys.stderr)
+        return 1
     print(f"{out}\n{log}\n{len(applied)} tracked edit(s), {len(untracked)} untracked, author {spec.author}")
     for c in checks:
-        print(f"  {c.name}: {c.status} — {c.detail}")
+        print(f"  {c.name}: {c.status} - {c.detail}")
     failed = [c.name for c in checks if c.status == "fail"]
     if failed:
         print(f"CHECKS FAILED ({', '.join(failed)}); the file is kept for inspection: {out}", file=sys.stderr)
