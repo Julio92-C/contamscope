@@ -46,6 +46,8 @@ def find_span(p, needle, nth=None):
         i = text.find(needle, i + 1)
     if not starts:
         raise LocateError(f"{needle!r} not found in paragraph {short(text)!r}")
+    if nth is not None and nth < 0:
+        raise LocateError(f"nth must be 0 or more, got {nth}")
     if nth is None:
         if len(starts) > 1:
             raise LocateError(f"{needle!r} occurs {len(starts)} times in paragraph {short(text)!r}; give nth")
@@ -56,7 +58,10 @@ def find_span(p, needle, nth=None):
 
 
 def split_run(r, i):
+    # callers normalise runs first (find_paragraph / find_cell call normalise_runs): a text run holds one w:t
     text = run_text(r)
+    if not 0 < i < len(text):
+        raise ValueError(f"cannot split a run of {len(text)} characters at {i}")
     left, right = copy.deepcopy(r), copy.deepcopy(r)
     for part, piece in ((left, text[:i]), (right, text[i:])):
         t = part.find(W + "t")
@@ -102,26 +107,28 @@ def run_ending_at(p, e):
     raise LocateError(f"no text run ends at character {e}")
 
 
-def _neighbours(p, steps=2):
-    out, prev, nxt = [p], p, p
-    for _ in range(steps):
-        prev = prev.getprevious() if prev is not None else None
-        nxt = nxt.getnext() if nxt is not None else None
-        out += [x for x in (prev, nxt) if x is not None]
-    return out
+def _scan(p, step):
+    """Walk away from caption p in one direction, skipping paragraphs with no live text.
+    Returns (blips found in those paragraphs, table or None that ends the walk)."""
+    blips, node = [], getattr(p, step)()
+    while node is not None:
+        if node.tag == W + "tbl":
+            return blips, node
+        if node.tag != W + "p" or live_text(node).strip():
+            break
+        blips += list(node.iter(A + "blip"))
+        node = getattr(node, step)()
+    return blips, None
 
 
 def find_table(root, caption):
     p = find_caption(root, caption)
-    for step in ("getnext", "getprevious"):
-        node = getattr(p, step)()
-        while node is not None:
-            if node.tag == W + "tbl":
-                return node
-            if node.tag == W + "p" and live_text(node).strip():
-                break
-            node = getattr(node, step)()
-    raise LocateError(f"no table next to the caption {caption!r}")
+    tables = [t for t in (_scan(p, s)[1] for s in ("getprevious", "getnext")) if t is not None]
+    if not tables:
+        raise LocateError(f"no table next to the caption {caption!r}")
+    if len(tables) > 1:
+        raise LocateError(f"tables are on both sides of the caption {caption!r}")
+    return tables[0]
 
 
 def cell_text(tc):
@@ -151,10 +158,9 @@ def find_cell(tbl, row, column):
 
 def find_figure(root, caption):
     p = find_caption(root, caption)
-    for node in _neighbours(p):
-        blips = list(node.iter(A + "blip"))
-        if len(blips) > 1:
-            raise LocateError(f"several images next to the caption {caption!r}")
-        if blips:
-            return blips[0]
-    raise LocateError(f"no image next to the caption {caption!r}")
+    blips = list(p.iter(A + "blip")) + _scan(p, "getprevious")[0] + _scan(p, "getnext")[0]
+    if not blips:
+        raise LocateError(f"no image next to the caption {caption!r}")
+    if len(blips) > 1:
+        raise LocateError(f"{len(blips)} images next to the caption {caption!r}; a caption must identify exactly one")
+    return blips[0]
