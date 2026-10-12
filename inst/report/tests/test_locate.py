@@ -100,6 +100,41 @@ def test_find_table_on_both_sides_is_ambiguous():
         find_table(d.element.body, "Table 9")
 
 
+def _blip_ids(d):
+    return [b for b in d.element.body.iter(A + "blip")]
+
+
+def test_consecutive_figures_with_captions_below():
+    d = docx.Document()
+    _pic(d)
+    d.add_paragraph("Figure 3. First.")
+    _pic(d)
+    d.add_paragraph("Figure 4. Second.")
+    b3, b4 = _blip_ids(d)
+    assert find_figure(d.element.body, "Figure 3") is b3
+    assert find_figure(d.element.body, "Figure 4") is b4
+
+
+def test_consecutive_tables_with_captions_above():
+    d = docx.Document()
+    d.add_paragraph("Table 5. First.")
+    t5 = d.add_table(rows=1, cols=1)
+    d.add_paragraph("Table 6. Second.")
+    t6 = d.add_table(rows=1, cols=1)
+    assert find_table(d.element.body, "Table 5") is t5._tbl
+    assert find_table(d.element.body, "Table 6") is t6._tbl
+
+
+def test_image_beyond_intervening_text_is_ignored():
+    d = docx.Document()
+    _pic(d)
+    d.add_paragraph("Some prose between.")
+    d.add_paragraph("Figure 7. Caption.")
+    _pic(d)
+    b_far, b_near = _blip_ids(d)
+    assert find_figure(d.element.body, "Figure 7") is b_near
+
+
 def test_find_span_negative_nth_and_split_run_bounds(root):
     p = find_paragraph(root, "repeated word")
     with pytest.raises(LocateError, match="nth"):

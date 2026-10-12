@@ -107,23 +107,60 @@ def run_ending_at(p, e):
     raise LocateError(f"no text run ends at character {e}")
 
 
-def _scan(p, step):
+def _side(p, step, kind):
     """Walk away from caption p in one direction, skipping paragraphs with no live text.
-    Returns (blips found in those paragraphs, table or None that ends the walk)."""
-    blips, node = [], getattr(p, step)()
+    Returns (candidates, last node of the candidate or None). kind is "tbl" (first table reached) or
+    "blip" (the contiguous run of text-less image paragraphs reached first). Text or any other element ends the walk."""
+    cands, last, node = [], None, getattr(p, step)()
     while node is not None:
-        if node.tag == W + "tbl":
-            return blips, node
+        if kind == "tbl" and node.tag == W + "tbl":
+            return [node], node
         if node.tag != W + "p" or live_text(node).strip():
             break
-        blips += list(node.iter(A + "blip"))
+        blips = list(node.iter(A + "blip")) if kind == "blip" else []
+        if blips:
+            cands, last = cands + blips, node
+        elif cands:
+            break
         node = getattr(node, step)()
-    return blips, None
+    return cands, last
+
+
+def _claimed(last, step, label):
+    """True if, beyond `last` (away from our caption), the next paragraph with text starts with the caption label."""
+    node = getattr(last, step)()
+    while node is not None:
+        if node.tag != W + "p":
+            return False
+        text = live_text(node).strip()
+        if text:
+            return text.startswith(label)
+        node = getattr(node, step)()
+    return False
+
+
+def _candidates(p, kind, own=()):
+    """Candidates next to caption p: its own images, plus one per side; a side claimed by another caption is dropped
+    when both sides have a candidate."""
+    words = live_text(p).split()
+    label = words[0] if words else ""
+    sides = []
+    for step in ("getprevious", "getnext"):
+        cands, last = _side(p, step, kind)
+        if len(cands) > 1:
+            raise LocateError(f"{len(cands)} images next to the caption {short(live_text(p))!r}; a caption must identify exactly one")
+        if cands:
+            sides.append((cands[0], step, last))
+    if len(sides) == 2 and label:
+        kept = [sd for sd in sides if not _claimed(sd[2], sd[1], label)]
+        if kept:
+            sides = kept
+    return list(own) + [sd[0] for sd in sides]
 
 
 def find_table(root, caption):
     p = find_caption(root, caption)
-    tables = [t for t in (_scan(p, s)[1] for s in ("getprevious", "getnext")) if t is not None]
+    tables = _candidates(p, "tbl")
     if not tables:
         raise LocateError(f"no table next to the caption {caption!r}")
     if len(tables) > 1:
@@ -158,7 +195,7 @@ def find_cell(tbl, row, column):
 
 def find_figure(root, caption):
     p = find_caption(root, caption)
-    blips = list(p.iter(A + "blip")) + _scan(p, "getprevious")[0] + _scan(p, "getnext")[0]
+    blips = _candidates(p, "blip", p.iter(A + "blip"))
     if not blips:
         raise LocateError(f"no image next to the caption {caption!r}")
     if len(blips) > 1:
