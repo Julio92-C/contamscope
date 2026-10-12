@@ -1,0 +1,41 @@
+"""Read and write a .docx in memory, keeping the zip entry order and compression."""
+import copy
+import zipfile
+from dataclasses import dataclass
+
+from lxml import etree
+
+DOCUMENT = "word/document.xml"
+
+
+@dataclass
+class Docx:
+    infos: list   # zipfile.ZipInfo, original order
+    parts: dict   # part name -> bytes
+    root: object  # parsed word/document.xml root
+
+
+def read_docx(path):
+    with zipfile.ZipFile(path) as z:
+        infos = z.infolist()
+        parts = {i.filename: z.read(i.filename) for i in infos}
+    if DOCUMENT not in parts:
+        raise ValueError(f"{path}: not a Word document (no {DOCUMENT})")
+    root = etree.fromstring(parts[DOCUMENT], etree.XMLParser(huge_tree=True))
+    return Docx(infos, parts, root)
+
+
+def copy_docx(doc):
+    return Docx(list(doc.infos), dict(doc.parts), copy.deepcopy(doc.root))
+
+
+def serialise(root):
+    return etree.tostring(root, xml_declaration=True, encoding="UTF-8", standalone=True)
+
+
+def write_docx(doc, path):
+    parts = dict(doc.parts)
+    parts[DOCUMENT] = serialise(doc.root)
+    with zipfile.ZipFile(path, "w") as z:
+        for info in doc.infos:
+            z.writestr(info, parts[info.filename], compress_type=info.compress_type)
