@@ -24,3 +24,8 @@ To try it on the bundled synthetic data:
 `cs_run(system.file("extdata", "toy", "contamscope.yml", package = "contamscope"), out_dir = tempdir())`
 
 Design: `docs/specs/2026-10-07-contamscope-design.md`.
+
+## Report rounds
+
+Tracked-change rounds on a report you have already edited: see `inst/report/README.md`
+(`uv run --project inst/report contamscope-round <input.docx> <edits.yml>`).
