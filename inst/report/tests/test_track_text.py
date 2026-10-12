@@ -38,11 +38,12 @@ def test_replace_across_runs(report):
 def test_replace_with_markup(report):
     def fn(root, tr):
         p = find_paragraph(root, "more abundant")
-        tr.replace(p, *find_span(p, "more abundant in"), "a larger share of the reads in", colour=None)
+        tr.replace(p, *find_span(p, "more abundant in"), "a larger share of the reads in")
         q = find_paragraph(root, "Redundant bullet")
         tr.replace(q, *find_span(q, "Redundant"), "*E. coli* **bold**")
     _, after = edited(report, fn)
     assert "Tissue signal versus control signal: Escherichia is a larger share of the reads in the controls." in lines(after.root)
+    assert "E. coli bold bullet to delete." in lines(after.root)
     new_runs = [r for ins in after.root.iter(W + "ins") if ins.get(W + "date") == ROUND_DATE for r in ins]
     italic = [r for r in new_runs if r.find(f"{W}rPr/{W}i") is not None]
     bold = [r for r in new_runs if r.find(f"{W}rPr/{W}b") is not None]
@@ -79,3 +80,39 @@ def test_colour_hex():
     assert colour_hex(None) is None
     with pytest.raises(EditError, match="unknown colour"):
         colour_hex("crimson")
+
+
+def test_escaped_asterisks_in_runs(report):
+    def fn(root, tr):
+        p = find_paragraph(root, "more abundant")
+        tr.replace(p, *find_span(p, "more abundant"), r"p \* n and 2 \* k")
+    _, after = edited(report, fn)
+    text_content = lines(after.root)
+    assert any(r"p * n and 2 * k" in line for line in text_content)
+    # Verify no italic runs were created from escaped asterisks
+    new_runs = [r for ins in after.root.iter(W + "ins") if ins.get(W + "date") == ROUND_DATE for r in ins]
+    italic = [r for r in new_runs if r.find(f"{W}rPr/{W}i") is not None]
+    assert len(italic) == 0
+
+
+def test_escaped_asterisks_with_markup(report):
+    def fn(root, tr):
+        p = find_paragraph(root, "more abundant")
+        tr.replace(p, *find_span(p, "more abundant"), r"*E. coli* \* note")
+    _, after = edited(report, fn)
+    new_runs = [r for ins in after.root.iter(W + "ins") if ins.get(W + "date") == ROUND_DATE for r in ins]
+    # Should have exactly one italic run for "E. coli"
+    italic = [r for r in new_runs if r.find(f"{W}rPr/{W}i") is not None]
+    assert [r.findtext(W + "t") for r in italic] == ["E. coli"]
+    # The note text should contain the literal asterisk
+    note_texts = [r.findtext(W + "t") for r in new_runs if " note" in (r.findtext(W + "t") or "")]
+    assert any("*" in text for text in note_texts if text)
+
+
+def test_insert_with_empty_text(report):
+    def fn(root, tr):
+        p = find_paragraph(root, "more abundant")
+        e = find_span(p, "more abundant")[1]
+        tr.insert(p, e, "")
+    with pytest.raises(EditError, match="nothing to insert"):
+        edited(report, fn)

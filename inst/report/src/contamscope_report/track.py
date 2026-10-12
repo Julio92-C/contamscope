@@ -6,6 +6,7 @@ from .locate import run_ending_at, runs_in_span
 from .ooxml import W, XML, el, live_runs, rpr_put, rpr_set
 
 COLOURS = {"red": "FF0000", "black": "000000", "blue": "0000FF", "green": "00B050"}
+ESCAPED_ASTERISK = "\x00"  # Private placeholder for \*
 TOKEN = re.compile(r"(\*\*[^*]+\*\*|\*[^*]+\*)")
 
 
@@ -43,7 +44,12 @@ class Tracker:
         return e
 
     def runs_for(self, text, base_rpr=None, colour=None):
-        """Runs for `text` with *italic* and **bold** markup, formatted like base_rpr."""
+        """Runs for `text` with *italic* and **bold** markup, formatted like base_rpr.
+
+        New runs take the base run's formatting except bold and italic, which come only from markup.
+        """
+        # Replace escaped asterisks with a placeholder to protect them from markup parsing
+        text = text.replace(r"\*", ESCAPED_ASTERISK)
         out = []
         for tok in TOKEN.split(text):
             if not tok:
@@ -57,6 +63,8 @@ class Tracker:
                 tok = tok[1:-1]
             if colour:
                 rpr_set(rpr, "color", val=colour)
+            # Restore escaped asterisks from placeholder
+            tok = tok.replace(ESCAPED_ASTERISK, "*")
             r, t = el("r"), el("t")
             if len(rpr):
                 r.append(rpr)
@@ -96,6 +104,10 @@ class Tracker:
         return ins
 
     def replace(self, p, s, e, new, colour=None):
+        """Replace span with `new` text, supporting *italic* and **bold** markup.
+
+        New runs take base formatting except bold and italic, which come from markup.
+        """
         span = runs_in_span(p, s, e)
         if not span:
             raise EditError("nothing to replace")
@@ -105,5 +117,7 @@ class Tracker:
         self.place_after(span[-1], new_runs)
 
     def insert(self, p, e, text, colour=None):
+        if not text:
+            raise EditError("nothing to insert")
         r = run_ending_at(p, e)
         self.place_after(r, self.runs_for(text, r.find(W + "rPr"), colour))
