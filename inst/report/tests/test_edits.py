@@ -3,8 +3,10 @@ import datetime
 import pytest
 from conftest import ROUND_AUTHOR, tiny_png
 
-from contamscope_report.docx_io import read_docx
+from contamscope_report.docx_io import image_part, read_docx
 from contamscope_report.edits import EditsError, apply_edits, load_edits
+from contamscope_report.locate import find_figure
+from contamscope_report.ooxml import R, W
 from contamscope_report.validate import accept_all
 
 GOOD = f"""
@@ -68,6 +70,17 @@ def test_apply_all_edits(report, tmp_path):
     original = accept_all(doc.root)
     work, applied, untracked = apply_edits(doc, load_edits(write(tmp_path, GOOD)))
     assert accept_all(doc.root) == original                 # input untouched
+    part = image_part(doc, find_figure(doc.root, "Figure 3").get(R + "embed"))
+    assert doc.parts[part] == tiny_png()
+    assert work.parts[part] == tiny_png((0, 0, 255))
+    for tag in ("ins", "del"):
+        for node in work.root.iter(W + tag):
+            if node.get(W + "id") and node.get(W + "author") != "Test Author":
+                assert node.get(W + "author") == ROUND_AUTHOR
+                assert node.get(W + "date") == "2026-10-09T12:00:00Z"
+    new_p = next(p for p in work.root.iter(W + "p") if "New text." in "".join(p.itertext()))
+    assert any(r.find(f"{W}rPr/{W}color").get(W + "val") == "FF0000" for r in new_p.iter(W + "r")
+               if r.find(f"{W}rPr/{W}color") is not None)
     text = accept_all(work.root)
     assert "The lines flatten well before the depth cut-off." in text
     assert "Lead. New text." in text
@@ -94,3 +107,45 @@ edits:
     problems = err.value.problems
     assert [p.split(":")[0] for p in problems] == ["edit 2 (replace)", "edit 3 (insert)", "edit 4 (figure)"]
     assert accept_all(doc.root) == original
+
+
+def one_edit(line):
+    return f"author: {ROUND_AUTHOR}\nedits:\n  - {line}\n"
+
+
+def test_figure_extension_mismatch(report, tmp_path):
+    (tmp_path / "new.jpg").write_bytes(tiny_png())
+    text = one_edit('figure: {caption: "Figure 3", new: new.jpg}')
+    with pytest.raises(EditsError, match=r"edit 1 \(figure\).*\.png.*\.jpg"):
+        apply_edits(read_docx(report), load_edits(write(tmp_path, text)))
+
+
+def test_figure_missing_file(report, tmp_path):
+    text = one_edit('figure: {caption: "Figure 3", new: missing.png}')
+    with pytest.raises(EditsError) as err:
+        apply_edits(read_docx(report), load_edits(write(tmp_path, text)))
+    assert err.value.problems[0].startswith("edit 1 (figure):")
+
+
+def test_malformed_yaml(tmp_path):
+    with pytest.raises(EditsError, match=r"edits\.yml: not valid YAML"):
+        load_edits(write(tmp_path, "author: [unclosed\nedits: {"))
+
+
+def test_top_level_list(tmp_path):
+    with pytest.raises(EditsError, match="must be a mapping with author, date and edits"):
+        load_edits(write(tmp_path, "- a\n- b\n"))
+
+
+def test_text_fields_types(tmp_path):
+    ok = load_edits(write(tmp_path, "author: A B\nedits:\n  - replace: {in: x, old: 2024, new: }\n"))
+    args = ok.edits[0][1]
+    assert args["old"] == "2024" and args["new"] is None
+    bad = ("author: A B\nedits:\n  - recolour: {in: [a, b], colour: red, text: yes}\n"
+           "  - replace: {in: x, old: y, new: z, 5: q}\n")
+    with pytest.raises(EditsError) as err:
+        load_edits(write(tmp_path, bad))
+    text = "\n".join(err.value.problems)
+    assert "edit 1 (recolour): in must be text (put quotes round it)" in text
+    assert "edit 1 (recolour): text must be text (put quotes round it)" in text
+    assert "edit 2 (replace): unknown field(s) 5" in text

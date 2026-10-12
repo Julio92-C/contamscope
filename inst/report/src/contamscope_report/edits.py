@@ -22,6 +22,7 @@ SCHEMA = {
     "cell": ({"table", "row", "column", "text"}, {"colour"}),
     "figure": ({"caption", "new"}, set()),
 }
+TEXT_FIELDS = {"in", "old", "new", "after", "anchor", "like", "caption", "table", "row", "text", "colour"}
 DATE_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 
 
@@ -59,7 +60,14 @@ def _whole_from_1(v):
 
 def load_edits(path):
     path = pathlib.Path(path)
-    data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    try:
+        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except yaml.YAMLError as exc:
+        raise EditsError([f"{path.name}: not valid YAML: {exc}"])
+    if data is None:
+        data = {}
+    if not isinstance(data, dict):
+        raise EditsError(["the edits file must be a mapping with author, date and edits"])
     problems = []
     author = str(data.get("author") or "").strip()
     if not author:
@@ -83,11 +91,23 @@ def load_edits(path):
             problems.append(f"edit {k} ({kind}): fields must be a mapping")
             continue
         required, optional = SCHEMA[kind]
-        missing, unknown = required - args.keys(), args.keys() - required - optional
+        known = required | optional
+        missing = required - args.keys()
+        unknown = {str(key) for key in args if key not in known}
         if missing:
             problems.append(f"edit {k} ({kind}): missing {', '.join(sorted(missing))}")
         if unknown:
             problems.append(f"edit {k} ({kind}): unknown field(s) {', '.join(sorted(unknown))}")
+        for field in TEXT_FIELDS & args.keys():
+            value = args[field]
+            if isinstance(value, str):
+                continue
+            if isinstance(value, (int, float)) and not isinstance(value, bool):
+                args[field] = str(value)
+            elif value is None and (kind, field) in {("replace", "new"), ("recolour", "text")}:
+                continue
+            else:
+                problems.append(f"edit {k} ({kind}): {field} must be text (put quotes round it)")
         if "nth" in args and not _whole_from_1(args["nth"]):
             problems.append(f"edit {k} ({kind}): nth must be a whole number from 1")
         if "column" in args and not (_whole_from_1(args["column"]) or isinstance(args["column"], str)):
