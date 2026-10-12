@@ -119,7 +119,7 @@ def _structure(root):
     revs = revisions(root)
     missing = [e for e in revs if not all(e.get(W + k) for k in ("id", "author", "date"))]
     ids = [e.get(W + "id") for e in revs]
-    dupes = sorted({i for i in ids if ids.count(i) > 1})
+    dupes = sorted(i for i, n in Counter(ids).items() if n > 1)
     problems = []
     if missing:
         problems.append(f"{len(missing)} revision(s) without id, author or date")
@@ -134,8 +134,11 @@ def _pandoc(input_path, output_path):
         return Check("pandoc", "skipped", "pandoc not found")
     texts = []
     for path in (input_path, output_path):
-        res = subprocess.run([exe, "--track-changes=reject", "-t", "plain", "--wrap=none", str(path)],
-                             capture_output=True, text=True, encoding="utf-8", timeout=120)
+        try:
+            res = subprocess.run([exe, "--track-changes=reject", "-t", "plain", "--wrap=none", str(path)],
+                                 capture_output=True, text=True, encoding="utf-8", timeout=120)
+        except (subprocess.TimeoutExpired, OSError) as exc:
+            return Check("pandoc", "fail", f"pandoc did not run: {exc}")
         if res.returncode != 0:
             return Check("pandoc", "fail", f"pandoc could not read {path}: {res.stderr.strip()[:200]}")
         texts.append(res.stdout)
@@ -148,6 +151,7 @@ WORD_SCRIPT = r"""
 try { $w = New-Object -ComObject Word.Application } catch { Write-Output 'NOWORD'; exit 0 }
 try {
   $w.Visible = $false
+  $w.DisplayAlerts = 0
   $d = $w.Documents.Open('{path}', $false, $true)
   Write-Output ("OK " + $d.Revisions.Count)
   $d.Close($false)
@@ -160,12 +164,17 @@ def _word(output_path, enabled):
         return Check("word", "skipped", "--no-word")
     if sys.platform != "win32":
         return Check("word", "skipped", "Word check runs on Windows only")
-    script = WORD_SCRIPT.replace("{path}", str(pathlib.Path(output_path).resolve()).replace("'", "''"))
+    full = pathlib.Path(output_path).resolve()
+    script = WORD_SCRIPT.replace("{path}", str(full).replace("'", "''"))
     try:
         res = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
                              capture_output=True, text=True, timeout=180)
-    except (OSError, subprocess.TimeoutExpired) as exc:
-        return Check("word", "fail", f"Word did not respond: {exc}")
+    except subprocess.TimeoutExpired:
+        return Check("word", "fail",
+                     f"Word did not respond within 180 s. A hidden Word process may still be running and holding "
+                     f"{full.name} open; close it (Task Manager) before using or deleting the file.")
+    except OSError as exc:
+        return Check("word", "fail", f"Word check did not run: {exc}")
     out = res.stdout.strip().splitlines()[-1] if res.stdout.strip() else ""
     if out == "NOWORD":
         return Check("word", "skipped", "Word is not installed")
@@ -176,7 +185,7 @@ def _word(output_path, enabled):
 
 def run_checks(input_path, output_path, author, date, word=True):
     before, after = read_docx(input_path).root, read_docx(output_path).root
-    ours, splits, foreign = classify(before, after, author, date)
+    ours, _splits, foreign = classify(before, after, author, date)
     checks = []
     same = reject_ids(after, _ids(ours)) == accept_all(before)
     checks.append(Check("reject-ours", "pass" if same else "fail",
@@ -202,9 +211,15 @@ def run_checks(input_path, output_path, author, date, word=True):
 
 
 def accepted_diff(input_root, output_root):
-    return [line for line in difflib.unified_diff(accept_all(input_root).split("\n"),
-                                                  accept_all(output_root).split("\n"), lineterm="", n=0)
-            if not line.startswith(("---", "+++", "@@"))]
+    """Changed lines of the accepted text. Only the two file-header lines and the @@ hunk headers are dropped:
+    content lines always start with +, - or a space, so they cannot be mistaken for headers."""
+    lines = list(difflib.unified_diff(accept_all(input_root).split("\n"),
+                                      accept_all(output_root).split("\n"), lineterm="", n=0))
+    return [line for line in lines[2:] if not line.startswith("@@")]
+
+
+def _cell(text):
+    return str(text).replace("|", "\\|").replace("\r", " ").replace("\n", " ")
 
 
 def write_log(path, *, input_path, output_path, author, date, applied, untracked, checks, counts, diff):
@@ -215,6 +230,7 @@ def write_log(path, *, input_path, output_path, author, date, applied, untracked
     lines += ["", "## Revisions in the output, by author", "", "| Author | Revisions |", "|---|---|"]
     lines += [f"| {a} | {n} |" for a, n in sorted(counts.items())]
     lines += ["", "## Checks", "", "| Check | Result | Detail |", "|---|---|---|"]
-    lines += [f"| {c.name} | {c.status} | {c.detail} |" for c in checks]
-    lines += ["", "## Accepted text: changes against the input", "", "```diff"] + diff + ["```", ""]
-    path.write_text("\n".join(lines), encoding="utf-8")
+    lines += [f"| {_cell(c.name)} | {_cell(c.status)} | {_cell(c.detail)} |" for c in checks]
+    fence = "````" if any("```" in line for line in diff) else "```"
+    lines += ["", "## Accepted text: changes against the input", "", fence + "diff"] + diff + [fence, ""]
+    pathlib.Path(path).write_text("\n".join(lines), encoding="utf-8")
