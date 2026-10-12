@@ -1,0 +1,109 @@
+"""Tracked edit operations. Every revision made here carries the round's author and date."""
+import copy
+import re
+
+from .locate import run_ending_at, runs_in_span
+from .ooxml import W, XML, el, live_runs, rpr_put, rpr_set
+
+COLOURS = {"red": "FF0000", "black": "000000", "blue": "0000FF", "green": "00B050"}
+TOKEN = re.compile(r"(\*\*[^*]+\*\*|\*[^*]+\*)")
+
+
+class EditError(Exception):
+    pass
+
+
+def colour_hex(name):
+    if name is None:
+        return None
+    value = COLOURS.get(str(name).lower(), str(name))
+    if not re.fullmatch(r"[0-9A-Fa-f]{6}", value):
+        raise EditError(f"unknown colour {name!r}; use {', '.join(COLOURS)} or RRGGBB")
+    return value.upper()
+
+
+def clean_rpr(rpr):
+    """Copy of a run's properties without bold, italic or revision marks (None gives an empty w:rPr)."""
+    out = copy.deepcopy(rpr) if rpr is not None else el("rPr")
+    for tag in ("b", "bCs", "i", "iCs", "rPrChange", "ins", "del"):
+        for x in out.findall(W + tag):
+            out.remove(x)
+    return out
+
+
+class Tracker:
+    def __init__(self, root, author, date):
+        self.root, self.author, self.date = root, author, date
+        ids = [int(v) for e in root.iter() for v in [e.get(W + "id")] if v is not None and v.isdigit()]
+        self._next = max(ids, default=0) + 1
+
+    def mark(self, tag, author=None, date=None):
+        e = el(tag, id=self._next, author=author or self.author, date=date or self.date)
+        self._next += 1
+        return e
+
+    def runs_for(self, text, base_rpr=None, colour=None):
+        """Runs for `text` with *italic* and **bold** markup, formatted like base_rpr."""
+        out = []
+        for tok in TOKEN.split(text):
+            if not tok:
+                continue
+            rpr = clean_rpr(base_rpr)
+            if tok.startswith("**"):
+                rpr_set(rpr, "b")
+                tok = tok[2:-2]
+            elif tok.startswith("*"):
+                rpr_set(rpr, "i")
+                tok = tok[1:-1]
+            if colour:
+                rpr_set(rpr, "color", val=colour)
+            r, t = el("r"), el("t")
+            if len(rpr):
+                r.append(rpr)
+            t.text = tok
+            t.set(XML + "space", "preserve")
+            r.append(t)
+            out.append(r)
+        return out
+
+    def wrap_del(self, r):
+        parent, idx = r.getparent(), r.getparent().index(r)
+        d = self.mark("del")
+        for t in r.findall(W + "t"):
+            t.tag = W + "delText"
+        parent.remove(r)
+        d.append(r)
+        parent.insert(idx, d)
+        return d
+
+    def place_after(self, node, runs):
+        """Insert a new w:ins holding `runs` right after `node`, outside any enclosing w:ins or w:del.
+        An enclosing w:ins is split in two; the second part keeps its author and date."""
+        if not runs:
+            return None
+        while node.getparent().tag in (W + "ins", W + "del"):
+            parent = node.getparent()
+            if parent.tag == W + "ins":
+                tail = list(parent)[parent.index(node) + 1:]
+                if tail:
+                    rest = self.mark("ins", author=parent.get(W + "author"), date=parent.get(W + "date"))
+                    rest.extend(tail)
+                    parent.addnext(rest)
+            node = parent
+        ins = self.mark("ins")
+        ins.extend(runs)
+        node.addnext(ins)
+        return ins
+
+    def replace(self, p, s, e, new, colour=None):
+        span = runs_in_span(p, s, e)
+        if not span:
+            raise EditError("nothing to replace")
+        new_runs = self.runs_for(new, span[0].find(W + "rPr"), colour) if new else []
+        for r in span:
+            self.wrap_del(r)
+        self.place_after(span[-1], new_runs)
+
+    def insert(self, p, e, text, colour=None):
+        r = run_ending_at(p, e)
+        self.place_after(r, self.runs_for(text, r.find(W + "rPr"), colour))
