@@ -70,8 +70,9 @@ Text markup: `*italic*` and `**bold**`. `colour` (a name or `RRGGBB`) is optiona
 | `figure` | Replaces the image file of the picture under the caption containing `caption`. Word cannot track this, so it is listed as **untracked** in the round log. |
 
 `in` / `anchor` / `table` / `caption` must match exactly one paragraph, table or figure. `old` / `after` must match
-exactly once in that paragraph unless `nth` is given. `nth` and a numeric `column` count from 1 (`nth: 2` is the second occurrence). The round date must differ from every revision date already in the document. All edits are resolved against the input document first; any
-failure stops the run with every problem listed and no file written.
+exactly once in that paragraph unless `nth` is given. `nth` and a numeric `column` count from 1 (`nth: 2` is the second occurrence). The round date must differ from every revision date already in the document. Edits are applied in file order on a copy of the document; each edit's snippets are matched against the text as the
+earlier edits left it, so a second edit to the same paragraph needs an `in` snippet the first did not change. If any
+edit fails, every problem is listed and no file is written.
 
 ## 4. Safety and validation
 

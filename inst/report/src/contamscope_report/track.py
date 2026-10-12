@@ -43,6 +43,18 @@ class Tracker:
         self._next += 1
         return e
 
+    def renumber_duplicates(self):
+        """Give every revision whose id was already used earlier in the document a fresh id (author and date
+        kept). Splitting a run copies its w:rPrChange, and with it the id."""
+        seen = set()
+        for e in self.root.iter(W + "ins", W + "del", W + "rPrChange"):
+            i = e.get(W + "id")
+            if i in seen:
+                e.set(W + "id", str(self._next))
+                self._next += 1
+            else:
+                seen.add(i)
+
     def runs_for(self, text, base_rpr=None, colour=None):
         """Runs for `text` with *italic* and **bold** markup, formatted like base_rpr.
 

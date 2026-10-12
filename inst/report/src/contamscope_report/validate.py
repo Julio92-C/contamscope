@@ -70,7 +70,7 @@ def reject_ids(root, ids):
 
 def classify(before_root, after_root, author, date):
     """Split the revisions new in `after_root` into ours (author and date of this round), splits (an earlier
-    insertion cut in two: same author and date as an earlier revision) and foreign (anything else)."""
+    revision copied when its run was cut in two: same author and date as an earlier revision) and foreign (anything else)."""
     old_ids = {e.get(W + "id") for e in revisions(before_root)}
     old_keys = {(e.get(W + "author"), e.get(W + "date")) for e in revisions(before_root)}
     ours, splits, foreign = [], [], []
@@ -80,7 +80,7 @@ def classify(before_root, after_root, author, date):
         key = (e.get(W + "author"), e.get(W + "date"))
         if key == (author, date):
             ours.append(e)
-        elif e.tag == W + "ins" and key in old_keys:
+        elif key in old_keys:
             splits.append(e)
         else:
             foreign.append(e)

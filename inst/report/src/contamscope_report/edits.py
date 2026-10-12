@@ -110,6 +110,8 @@ def load_edits(path):
                 problems.append(f"edit {k} ({kind}): {field} must be text (put quotes round it)")
         if "nth" in args and not _whole_from_1(args["nth"]):
             problems.append(f"edit {k} ({kind}): nth must be a whole number from 1")
+        if kind == "recolour" and "nth" in args and not args.get("text"):
+            problems.append(f"edit {k} (recolour): nth needs text")
         if "column" in args and not (_whole_from_1(args["column"]) or isinstance(args["column"], str)):
             problems.append(f"edit {k} ({kind}): column must be a number from 1 or header text")
         edits.append((kind, args))
@@ -191,4 +193,5 @@ def apply_edits(doc, spec):
         (untracked if kind == "figure" else applied).append(f"{k}. {kind}: {where}")
     if problems:
         raise EditsError(problems)
+    tracker.renumber_duplicates()
     return work, applied, untracked

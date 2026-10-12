@@ -149,3 +149,22 @@ def test_text_fields_types(tmp_path):
     assert "edit 1 (recolour): in must be text (put quotes round it)" in text
     assert "edit 1 (recolour): text must be text (put quotes round it)" in text
     assert "edit 2 (replace): unknown field(s) 5" in text
+
+
+def test_edits_are_matched_in_file_order(report, tmp_path):
+    text = (f"author: {ROUND_AUTHOR}\ndate: 2026-10-09T12:00:00Z\nedits:\n"
+            '  - replace: {in: "Tissue signal", old: "Tissue", new: "Lung"}\n'
+            '  - replace: {in: "Tissue signal", old: "control signal", new: "blank signal"}\n')
+    # the second `in` ("Tissue signal") no longer matches after the first edit changed "Tissue"
+    with pytest.raises(EditsError) as err:
+        apply_edits(read_docx(report), load_edits(write(tmp_path, text)))
+    assert [p.split(":")[0] for p in err.value.problems] == ["edit 2 (replace)"]
+    text = text.replace('in: "Tissue signal", old: "control', 'in: "versus control", old: "control')
+    work, applied, _ = apply_edits(read_docx(report), load_edits(write(tmp_path, text)))
+    assert len(applied) == 2 and "Lung signal versus blank signal" in accept_all(work.root)
+
+
+def test_recolour_nth_needs_text(tmp_path):
+    text = one_edit('recolour: {in: "Plain interpretation", colour: red, nth: 2}')
+    with pytest.raises(EditsError, match=r"edit 1 \(recolour\): nth needs text"):
+        load_edits(write(tmp_path, text))

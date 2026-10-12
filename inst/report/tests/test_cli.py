@@ -104,3 +104,37 @@ def test_non_utf8_edits_file_is_an_error(report, tmp_path, capsys):
     err = capsys.readouterr().err
     assert err.startswith("error:") and "Traceback" not in err
     assert not (tmp_path / "report_round2.docx").exists()
+
+
+def _run(report, tmp_path, name, body):
+    edits = tmp_path / name
+    edits.write_text(body, encoding="utf-8")
+    return main([str(report), str(edits), "--no-word"])
+
+
+def test_recolour_then_replace_in_later_round(report, tmp_path, capsys):
+    head = f"author: {ROUND_AUTHOR}\ndate: %s\nedits:\n"
+    assert _run(report, tmp_path, "r2.yml", head % "2026-10-09T12:00:00Z"
+                + '  - recolour: {in: "Plain interpretation", colour: red}\n') == 0
+    r2 = tmp_path / "report_round2.docx"
+    assert _run(r2, tmp_path, "r3.yml", head % "2026-10-10T12:00:00Z"
+                + '  - replace: {in: "Plain interpretation", old: "interpretation", new: "reading"}\n') == 0
+    out = capsys.readouterr().out
+    assert ": fail - " not in out
+
+
+def test_recolour_then_replace_same_round(report, tmp_path, capsys):
+    body = (f"author: {ROUND_AUTHOR}\ndate: 2026-10-09T12:00:00Z\nedits:\n"
+            '  - recolour: {in: "Plain interpretation", colour: red}\n'
+            '  - replace: {in: "Plain interpretation", old: "interpretation", new: "reading"}\n')
+    assert _run(report, tmp_path, "r2.yml", body) == 0
+    out = capsys.readouterr().out
+    assert ": fail - " not in out and out.count(": pass - ") == 5
+
+
+def test_existing_log_is_refused(report, tmp_path, capsys):
+    (tmp_path / "report_round2_log.md").write_text("old", encoding="utf-8")
+    assert _run(report, tmp_path, "e.yml", EDITS) == 2
+    assert "_log.md already exists" in capsys.readouterr().err
+    assert not (tmp_path / "report_round2.docx").exists()
+    assert (tmp_path / "report_round2_log.md").read_text(encoding="utf-8") == "old"

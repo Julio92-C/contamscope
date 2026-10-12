@@ -41,6 +41,9 @@ def main(argv=None):
         return _fail("the output must be a new file, not the input")
     if out.exists():
         return _fail(f"{out} already exists; choose another --out")
+    log = out.with_name(out.stem + "_log.md")
+    if log.exists():
+        return _fail(f"{log} already exists; choose another --out or move the old log")
     try:
         spec = load_edits(a.edits)
         doc = read_docx(inp)
@@ -59,8 +62,10 @@ def main(argv=None):
     except OSError as exc:
         out.unlink(missing_ok=True)           # out did not exist before this run
         return _fail(f"no file written: {exc}")
-    log = out.with_name(out.stem + "_log.md")
     checks = run_checks(inp, out, spec.author, spec.date, word=not a.no_word)
+    print(f"{out}\n{log}\n{len(applied)} tracked edit(s), {len(untracked)} untracked, author {spec.author}")
+    for c in checks:
+        print(f"  {c.name}: {c.status} - {c.detail}")
     try:
         after = read_docx(out).root
         write_log(log, input_path=inp, output_path=out, author=spec.author, date=spec.date, applied=applied,
@@ -69,9 +74,6 @@ def main(argv=None):
     except OSError as exc:
         print(f"error: {exc}; the output was written and is kept: {out}", file=sys.stderr)
         return 1
-    print(f"{out}\n{log}\n{len(applied)} tracked edit(s), {len(untracked)} untracked, author {spec.author}")
-    for c in checks:
-        print(f"  {c.name}: {c.status} - {c.detail}")
     failed = [c.name for c in checks if c.status == "fail"]
     if failed:
         print(f"CHECKS FAILED ({', '.join(failed)}); the file is kept for inspection: {out}", file=sys.stderr)
