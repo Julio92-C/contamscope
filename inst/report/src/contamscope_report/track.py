@@ -161,6 +161,7 @@ class Tracker:
 
     def recolour(self, runs, colour):
         """Tracked format change: new colour, with the old run properties kept in w:rPrChange."""
+        runs = list({id(r): r for r in runs}.values())   # a run passed twice is changed once, order kept
         for r in runs:
             if r.find(f"{W}rPr/{W}rPrChange") is not None:
                 raise EditError("this text already has a tracked format change; accept or reject it first")
@@ -177,7 +178,10 @@ class Tracker:
 
     def cell(self, tc, text, colour=None):
         """Tracked insertion at the end of the last paragraph of table cell `tc`."""
-        p = tc.findall(W + "p")[-1]
+        paragraphs = tc.findall(W + "p")
+        if not paragraphs:
+            raise EditError("table cell has no paragraph")
+        p = paragraphs[-1]
         runs = live_runs(p)
         if runs:
             self.place_after(runs[-1], self.runs_for(text, runs[-1].find(W + "rPr"), colour))

@@ -1,6 +1,7 @@
 """Read and write a .docx in memory, keeping the zip entry order and compression."""
 import copy
 import posixpath
+import urllib.parse
 import zipfile
 from dataclasses import dataclass
 
@@ -52,6 +53,6 @@ def image_part(doc, rel_id):
         if rel.get("Id") == rel_id:
             if rel.get("TargetMode") == "External":
                 raise ValueError("the image is linked, not embedded, and cannot be swapped")
-            target = rel.get("Target")
+            target = urllib.parse.unquote(rel.get("Target"))
             return target.lstrip("/") if target.startswith("/") else posixpath.normpath(posixpath.join("word", target))
     raise ValueError(f"relationship {rel_id} not found")
