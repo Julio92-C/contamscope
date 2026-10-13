@@ -118,8 +118,9 @@ in `figures.csv`. `{sample}`, `{samples}`, `{control}`, `{controls}` are the con
 | 12 | Cross-platform | one figure for the project: genus shares on one platform against another, and per-patient dissimilarity | at least two platforms with shared samples |
 | 13 | Reference share | per pair of references on one platform: share of reads in genera found by both against by one only | two references on the same platform |
 
-Taxon names are italic. Figures 02, 05, 06, 10 and 11 take their colours from `cs_palette()`; taxa beyond the
-40 palette colours share one grey legend key ("Rarer genera" / "Rarer species"). Figure 08 colours bubbles by
+Taxon names are italic. Figures 02, 05, 06, 10 and 11 take their colours from `cs_palette()`; a taxon beyond the 40
+palette colours borrows, in that figure only, a colour no other taxon of the figure uses; if none is left, they share
+one grey legend key ("Rarer genera" / "Rarer species"). Figure 08 colours bubbles by
 abundance (log10 scale), as the LUSC figure did.
 
 ## 7. Testing

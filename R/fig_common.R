@@ -95,13 +95,18 @@ cs_palette <- function(project) {
   as.expression(lapply(as.character(x), function(t)
     if (t %in% plain) t else if (t %in% bold) bquote(bold(italic(.(t)))) else bquote(italic(.(t)))))
 
-# Colours for the taxa of one figure, in palette order; taxa missing from the palette are grey; Other last
+# Colours for the taxa of one figure, in palette order; Other last
 .taxon_colours <- function(taxa, pal) {
   taxa <- unique(as.character(taxa))
   known <- unique(pal$taxon[pal$taxon %in% setdiff(taxa, .CS_OTHER_NAME)])
   col <- stats::setNames(pal$colour[match(known, pal$taxon)], known)
   extra <- setdiff(taxa, c(known, .CS_OTHER_NAME))
   col <- c(col, stats::setNames(rep(.CS_GREY_REST, length(extra)), extra))
+  # taxa without a project colour (beyond 40) borrow, in this figure only, colours no other taxon here uses
+  rest <- names(col)[col == .CS_GREY_REST]
+  free <- setdiff(c(.CS_COLOURS, .CS_COLOURS_2), col)
+  k <- seq_len(min(length(rest), length(free)))
+  col[rest[k]] <- free[k]
   if (.CS_OTHER_NAME %in% taxa) col <- c(col, stats::setNames(.CS_OTHER, .CS_OTHER_NAME))
   col
 }

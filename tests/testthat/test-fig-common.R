@@ -33,7 +33,7 @@ test_that("labels, italic labels and taxon colours", {
                c("italic(\"Streptococcus\")", "\"Other\"", "bold(italic(\"Ralstonia\"))"))
   pal <- data.frame(taxon = c("B", "A"), rank = "genus", order = 1:2, colour = c("#000001", "#000002"), source = "auto")
   expect_equal(.taxon_colours(c("A", "Other", "Z", "B"), pal),
-               c(B = "#000001", A = "#000002", Z = .CS_GREY_REST, Other = .CS_OTHER))
+               c(B = "#000001", A = "#000002", Z = .CS_COLOURS[1], Other = .CS_OTHER))   # Z borrows a free colour
 })
 
 test_that("group colours default in group order and accept overrides", {
