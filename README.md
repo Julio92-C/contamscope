@@ -23,4 +23,14 @@ p <- cs_run("my_project/contamscope.yml") # CSVs + findings.json + verification 
 To try it on the bundled synthetic data:
 `cs_run(system.file("extdata", "toy", "contamscope.yml", package = "contamscope"), out_dir = tempdir())`
 
+## Figures
+
+After `p <- cs_run("contamscope.yml")`, run `cs_figures(p)`. It writes, in `<output folder>/figures/`:
+one PNG per figure and platform (2×2 panels, one per classification), a `_data.csv` with the numbers plotted,
+`palette.csv` (one colour per taxon for the whole project) and `figures.csv` (title, caption skeleton, and any
+figure skipped with the reason). Figures 04, 05 and 07 are re-checked independently (`verify_figures.csv`).
+
+Optional config keys: `labels` (the words for samples and controls, e.g. `sample: BAL`), `palette` (pinned taxon
+colours, quoted `"#RRGGBB"`), `group_colours`. Stage 1 (`stage = 1`) draws figures 01–07.
+
 Design: `docs/specs/2026-10-07-contamscope-design.md`.

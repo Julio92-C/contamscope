@@ -9,10 +9,14 @@ cs_run <- function(config, out_dir = NULL, verify = TRUE, permutations = 999) {
   invisible(p)
 }
 
+# The command that runs the Python verifiers: config verify$python, else uv with pandas, else python
+.verify_cmd <- function(cfg) {
+  py <- unlist(cfg$verify$python) %||% (if (nzchar(Sys.which("uv"))) "uv run --with pandas python" else "python")
+  if (length(py) > 1 || file.exists(py)) as.character(py) else strsplit(py, " ", fixed = TRUE)[[1]]
+}
+
 cs_verify <- function(project, dir) {
-  py <- unlist(project$config$verify$python) %||%
-    (if (nzchar(Sys.which("uv"))) "uv run --with pandas python" else "python")
-  parts <- if (length(py) > 1 || file.exists(py)) as.character(py) else strsplit(py, " ", fixed = TRUE)[[1]]
+  parts <- .verify_cmd(project$config)
   script <- system.file("verify", "verify.py", package = "contamscope", mustWork = TRUE)
   res <- file.path(dir, "verify_results.csv")
   if (file.exists(res)) file.remove(res)

@@ -49,7 +49,7 @@
   .fig_row(sp, full, "written", "", pf, png, csv, .fig_caption(sp, d, ctx$labs))
 }
 
-cs_figures <- function(project, dir = NULL, stage = 1:2) {
+cs_figures <- function(project, dir = NULL, stage = 1:2, verify = TRUE) {
   .need(project, "summary", "cs_figures", "cs_summary")
   if (is.null(dir)) {
     if (is.null(project$out_dir)) stop("cs_figures: give 'dir' (this project has no output folder; cs_run() sets one)", call. = FALSE)
@@ -79,5 +79,36 @@ cs_figures <- function(project, dir = NULL, stage = 1:2) {
   index <- do.call(rbind, rows)
   rownames(index) <- NULL
   utils::write.csv(index, file.path(dir, "figures.csv"), row.names = FALSE)
+  if (verify) .verify_figures(project, dir)
   invisible(index)
+}
+
+# Runs inst/verify/verify_figures.py on a cs_run output folder; one line goes to run_log.txt
+.verify_figures <- function(project, dir) {
+  out <- project$out_dir
+  if (is.null(out) || !file.exists(file.path(out, "filter_steps.csv"))) {
+    message("cs_figures: figure check skipped (no cs_run output folder)")
+    return(invisible(NULL))
+  }
+  parts <- .verify_cmd(project$config)
+  script <- system.file("verify", "verify_figures.py", package = "contamscope", mustWork = TRUE)
+  res <- file.path(dir, "verify_figures.csv")
+  if (file.exists(res)) file.remove(res)
+  log <- tryCatch(
+    suppressWarnings(system2(parts[1], c(parts[-1], shQuote(script), shQuote(out), shQuote(dir)), stdout = TRUE, stderr = TRUE)),
+    error = function(e) conditionMessage(e))
+  writeLines(log, file.path(dir, "verify_figures_log.txt"))
+  ok <- FALSE
+  if (!file.exists(res)) {
+    line <- "figure check: did not run (see figures/verify_figures_log.txt)"
+  } else {
+    v <- utils::read.csv(res, stringsAsFactors = FALSE)
+    v$pass <- as.logical(v$pass)
+    ok <- all(v$pass)
+    line <- paste0(sprintf("figure check: %d of %d checks passed", sum(v$pass), nrow(v)),
+                   if (!ok) paste0("; failed: ", paste(v$id[!v$pass], collapse = "; ")) else "")
+  }
+  cat(line, "\n", sep = "", file = file.path(out, "run_log.txt"), append = TRUE)
+  if (ok) message("cs_figures: ", line) else warning("cs_figures: ", line, call. = FALSE)
+  invisible(line)
 }
