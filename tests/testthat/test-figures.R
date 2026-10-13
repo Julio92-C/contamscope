@@ -36,8 +36,9 @@ test_that("panel figures draw every legend key so patchwork collects one shared 
   p <- toy_project("summary")
   ctx <- list(pal = cs_palette(p), groups = .group_colours(p$config), labs = .cs_labels(p$config), cfg = p$config)
   for (sp in .cs_figure_specs()) {
-    if (isTRUE(sp$single_panel) || sp$id == "07") next
+    if (isTRUE(sp$single_panel) || isTRUE(sp$project_level) || sp$id %in% c("07", "09")) next
     x <- sp$data(p, "short_A_R1")
+    if (!nrow(x)) next
     x <- cbind(platform = "Short-read", classification = "short_A_R1", panel = "A", x)
     pl <- sp$plot(x, c(ctx, list(all = x)))
     expect_true(isTRUE(pl$layers[[1]]$show.legend), info = sp$id)

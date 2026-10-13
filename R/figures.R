@@ -13,7 +13,25 @@
   data.frame(id = sp$id, stage = sp$stage, platform = platform, file = file, data_file = data_file, title = title,
              caption = caption, status = status, reason = reason, stringsAsFactors = FALSE)
 
-.fig_caption <- function(sp, d, labs) if (is.function(sp$caption)) sp$caption(d, labs) else .fill_labels(sp$caption %||% "", labs)
+.fig_caption <- function(sp, d, labs, cfg = NULL) {
+  if (!is.function(sp$caption)) return(.fill_labels(sp$caption %||% "", labs))
+  if (length(formals(sp$caption)) >= 3) sp$caption(d, labs, cfg) else sp$caption(d, labs)
+}
+
+# A figure for the whole project (not per platform): one file, no platform suffix, panels drawn by the spec
+.draw_project <- function(sp, project, title, dir, ctx0) {
+  d <- sp$data(project)
+  if (is.null(d) || !nrow(d)) return(.fig_row(sp, title, "skipped", "no data"))
+  sz <- c(13, 5.5)
+  fig <- sp$plot(d, c(ctx0, list(all = d, legend_ncol = 2))) +
+    patchwork::plot_annotation(title = title, tag_levels = "A",
+      theme = ggplot2::theme(plot.title = ggplot2::element_text(hjust = 0.5, face = "bold", size = 14)))
+  stem <- sprintf("%s_%s", sp$id, sp$name)
+  png <- paste0(stem, ".png"); csv <- paste0(stem, "_data.csv")
+  ggplot2::ggsave(file.path(dir, png), fig, width = sz[1], height = sz[2], dpi = 300, bg = "white")
+  utils::write.csv(d, file.path(dir, csv), row.names = FALSE)
+  .fig_row(sp, title, "written", "", NA_character_, png, csv, .fig_caption(sp, d, ctx0$labs, ctx0$cfg))
+}
 
 # One output file: the given classifications of one platform (k = file number, for _p2 and tags E-H)
 .draw_one <- function(sp, project, ids, pf, k, stem, title, dir, ctx0) {
@@ -47,7 +65,7 @@
   png <- paste0(stem, ".png"); csv <- paste0(stem, "_data.csv")
   ggplot2::ggsave(file.path(dir, png), fig, width = sz[1], height = sz[2], dpi = 300, bg = "white")
   utils::write.csv(d, file.path(dir, csv), row.names = FALSE)
-  .fig_row(sp, full, "written", "", pf, png, csv, .fig_caption(sp, d, ctx$labs))
+  .fig_row(sp, full, "written", "", pf, png, csv, .fig_caption(sp, d, ctx$labs, ctx$cfg))
 }
 
 cs_figures <- function(project, dir = NULL, stage = 1:2, verify = TRUE) {
@@ -68,6 +86,7 @@ cs_figures <- function(project, dir = NULL, stage = 1:2, verify = TRUE) {
     title <- .fill_labels(sp$title, labs)
     why <- if (is.null(sp$applies)) NULL else sp$applies(project)
     if (!is.null(why)) { rows[[length(rows) + 1]] <- .fig_row(sp, title, "skipped", why); next }
+    if (isTRUE(sp$project_level)) { rows[[length(rows) + 1]] <- .draw_project(sp, project, title, dir, ctx0); next }
     for (pf in unique(plat)) {
       ids <- ids_all[plat == pf]
       chunks <- if (isTRUE(sp$single_panel)) list(ids) else .panel_chunks(ids)

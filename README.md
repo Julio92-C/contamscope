@@ -31,6 +31,9 @@ one PNG per figure and platform (2×2 panels, one per classification), a `_data.
 figure skipped with the reason). Figures 04, 05 and 07 are re-checked independently (`verify_figures.csv`).
 
 Optional config keys: `labels` (the words for samples and controls, e.g. `sample: BAL`), `palette` (pinned taxon
-colours, quoted `"#RRGGBB"`), `group_colours`. Stage 1 (`stage = 1`) draws figures 01–07.
+colours, quoted `"#RRGGBB"`), `group_colours`. Stage 1 (`stage = 1`) draws figures 01–07; stage 2 (`stage = 2`) draws 08 beneath the dominant, 09 UpSet,
+10 comparison sets (needs `comparisons`), 11 species within genus (needs a species rank), 12 cross-platform (one
+figure for the project; needs two platforms and `cs_robust`) and 13 reference share (needs two references for one
+classifier on a platform). A figure whose condition fails is listed in `figures.csv` as skipped with the reason.
 
 Design: `docs/specs/2026-10-07-contamscope-design.md`.

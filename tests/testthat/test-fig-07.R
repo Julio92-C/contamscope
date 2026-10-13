@@ -30,6 +30,7 @@ test_that("stage-1 figures use the configured words, never 'tissue' or 'control'
   texts <- c(idx$title, idx$caption)
   ctx <- list(pal = cs_palette(p), groups = .group_colours(p$config), labs = .cs_labels(p$config), cfg = p$config)
   for (sp in .cs_figure_specs()) {
+    if (isTRUE(sp$project_level)) next
     x <- sp$data(p, "short_A_R1")
     if (!nrow(x)) next
     x <- cbind(platform = "Short-read", classification = "short_A_R1", panel = "A", x)
