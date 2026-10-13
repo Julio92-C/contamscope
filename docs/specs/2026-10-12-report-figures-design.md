@@ -77,7 +77,7 @@ labels.
 
 `cs_palette(project)` builds one taxon → colour map per project:
 
-- genera are put in one order: first the genera in any group's top N (any classification), by mean relative
+- genera are put in one order: first the genera in any group's or comparison set's top N (any classification), by mean relative
   abundance across the analysis (non-control) libraries averaged over every classification of every platform; then
   the top N genera of the controls (by mean share in the control libraries) not already listed; then every other
   genus; ties broken alphabetically. This way the dominant control genera get their own colours in figure 02;
@@ -85,7 +85,7 @@ labels.
   fixed list: the first 20 from colour-blind-safe sets (Okabe-Ito, Paul Tol muted and light), positions 21-40 from a
   second fixed set of Paul Tol vibrant, dark, pale and high-contrast colours; genera beyond 40 share one grey;
   "Other" is a light grey;
-- species (when a species rank exists) get their own ranked map in the same way;
+- species (when a species rank exists) get their own ranked map in the same way, the species shown in figure 11 first;
 - group colours: `group_colours`, else a fixed default set in group order.
 
 The same genus therefore has the same colour in every figure and on every platform.
@@ -118,7 +118,9 @@ in `figures.csv`. `{sample}`, `{samples}`, `{control}`, `{controls}` are the con
 | 12 | Cross-platform | one figure for the project: genus shares on one platform against another, and per-patient dissimilarity | at least two platforms with shared samples |
 | 13 | Reference share | per pair of references on one platform: share of reads in genera found by both against by one only | two references on the same platform |
 
-Taxon names are italic. Figures 02, 05, 06, 08, 10 and 11 take their colours from `cs_palette()`.
+Taxon names are italic. Figures 02, 05, 06, 10 and 11 take their colours from `cs_palette()`; taxa beyond the
+40 palette colours share one grey legend key ("Rarer genera" / "Rarer species"). Figure 08 colours bubbles by
+abundance (log10 scale), as the LUSC figure did.
 
 ## 7. Testing
 

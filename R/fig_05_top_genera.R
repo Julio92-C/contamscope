@@ -19,8 +19,7 @@
     d$group <- factor(d$group, levels = ctx$cfg$groups)
     ggplot2::ggplot(d, ggplot2::aes(.data$group, .data$pct, fill = .data$genus)) +
       ggplot2::geom_col(width = 0.75, position = ggplot2::position_stack(reverse = TRUE), show.legend = TRUE) +
-      ggplot2::scale_fill_manual(values = cols, limits = names(cols), labels = .italic, name = NULL) +
-      ggplot2::guides(fill = ggplot2::guide_legend(ncol = ctx$legend_ncol)) +
+      .taxon_fill(cols, "Rarer genera", ctx$legend_ncol) +
       ggplot2::scale_x_discrete(labels = function(x) gsub(" ", "\n", x)) +
       ggplot2::labs(x = NULL, y = "Mean relative abundance (%)") + .theme_cs()
   })

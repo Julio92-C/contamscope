@@ -25,8 +25,7 @@
     ggplot2::ggplot(d, ggplot2::aes(.data$set, .data$pct, fill = .data$genus)) +
       ggplot2::geom_col(width = 0.75, position = ggplot2::position_stack(reverse = TRUE), show.legend = TRUE) +
       ggplot2::facet_wrap(ggplot2::vars(.data$comparison), scales = "free_x") +
-      ggplot2::scale_fill_manual(values = cols, limits = names(cols), labels = .italic, name = NULL) +
-      ggplot2::guides(fill = ggplot2::guide_legend(ncol = ctx$legend_ncol)) +
+      .taxon_fill(cols, "Rarer genera", ctx$legend_ncol) +
       ggplot2::scale_x_discrete(labels = function(x) vapply(x, function(s) paste(strwrap(s, 14), collapse = "\n"), "")) +
       ggplot2::labs(x = NULL, y = "Mean relative abundance (%)") + .theme_cs()
   })

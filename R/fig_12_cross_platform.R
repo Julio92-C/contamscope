@@ -3,7 +3,7 @@
   id = "12", name = "cross_platform", stage = 2, project_level = TRUE,
   title = "Agreement between platforms ({sample} libraries)",
   caption = paste("A: mean relative abundance of each genus in the {sample} libraries sequenced on both platforms",
-                  "(log10 of % + 0.01; dashed line: equal shares). B: median Bray-Curtis dissimilarity between the two",
+                  "(log10 of % + 0.01; dashed line: equal shares; rho: Spearman over the genera found on both). B: median Bray-Curtis dissimilarity between the two",
                   "platforms for the same library and for different libraries, per classification."),
   applies = function(project) {
     cfg <- project$config
@@ -17,9 +17,11 @@
     cr <- project$robust$cross; sm <- project$summary
     if (is.null(cr) || !nrow(cr)) return(data.frame())
     ref <- cr$reference[1]
+    # panel A: per other platform, its first classification (config order) that cs_robust compared
     pf <- vapply(project$config$classifications, function(x) as.character(x$platform), "")
-    first <- names(pf)[!duplicated(pf)]
-    a <- lapply(intersect(first[-1], cr$classification), function(q) {
+    cand <- names(pf)[names(pf) %in% cr$classification]
+    first <- cand[!duplicated(pf[cand])]
+    a <- lapply(first, function(q) {
       libs <- intersect(sm[[ref]]$libs, sm[[q]]$libs)
       x <- rowMeans(sm[[ref]]$rel[, libs, drop = FALSE]); y <- rowMeans(sm[[q]]$rel[, libs, drop = FALSE])
       g <- sort(union(names(x)[x > 0], names(y)[y > 0]))

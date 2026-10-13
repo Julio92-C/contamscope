@@ -8,6 +8,8 @@
   data = function(project, id) {
     b <- project$summary[[id]]$beneath
     if (is.null(b) || !nrow(b)) return(data.frame())
+    b <- b[b$mean_rel > 0, , drop = FALSE]
+    if (!nrow(b)) return(data.frame())
     data.frame(group = b$group, rank = b$rank, genus = b$genus, pct = 100 * b$mean_rel, control_pct = 100 * b$control_mean,
                enriched = b$tissue_enriched, stringsAsFactors = FALSE)
   },
@@ -18,7 +20,6 @@
     o <- stats::aggregate(rank ~ genus, d, min)
     d$genus <- factor(d$genus, levels = rev(o$genus[order(o$rank, o$genus)]))
     d$group <- factor(d$group, levels = ctx$cfg$groups)
-    d <- d[d$pct > 0, , drop = FALSE]
     d$log <- log10(d$pct)
     ggplot2::ggplot(d, ggplot2::aes(.data$group, .data$genus, size = .data$pct, fill = .data$log)) +
       ggplot2::geom_point(shape = 21, colour = "grey30", show.legend = TRUE) +

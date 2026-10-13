@@ -13,8 +13,9 @@
 .spec_13 <- function() list(
   id = "13", name = "reference_share", stage = 2,
   title = "Reads in genera found with both references ({sample} libraries)",
-  caption = paste("Mean share of each {sample} library's reads in genera that the other reference (same classifier and",
-                  "platform) also finds, against genera found with this reference only, per group."),
+  caption = function(d, labs) paste0("Mean share of each ", labs$sample, " library's reads in genera that the other reference ",
+                                     "(same classifier and platform) also finds in the same library, ",
+                                     "against genera found with this reference only, per group."),
   applies = function(project) {
     cl <- project$config$classifications
     ok <- any(vapply(names(cl), function(i) !is.null(.reference_partner(project$config, i)), TRUE))
@@ -24,11 +25,17 @@
     o <- .reference_partner(project$config, id)
     if (is.null(o) || is.null(project$summary[[o]])) return(data.frame())
     sm <- project$summary[[id]]; G <- project$config$groups
-    found <- rownames(project$summary[[o]]$rel)[rowSums(project$summary[[o]]$rel) > 0]
-    both <- colSums(sm$rel[rownames(sm$rel) %in% found, , drop = FALSE])
-    out <- lapply(G[G %in% sm$grp], function(g) {
-      b <- 100 * mean(both[sm$grp %in% g])
-      data.frame(group = g, other = o, category = c("both", "this only"), pct = c(b, 100 - b), stringsAsFactors = FALSE)
+    # a genus counts as "both" in a library when the other reference also assigns reads to it in that same library
+    # (its prokaryote table, before the filter, so filter differences are not read as reference differences)
+    raw <- project$filtered[[o]]$raw
+    libs <- intersect(sm$libs, colnames(raw$counts))
+    if (!length(libs)) return(data.frame())
+    P <- cs_rank(raw, "genus", libs)
+    both <- vapply(libs, function(k) sum(sm$rel[rownames(sm$rel) %in% rownames(P)[P[, k] > 0], k]), 0)
+    grp <- sm$grp[match(libs, sm$libs)]
+    out <- lapply(G[G %in% grp], function(g) {
+      b <- 100 * mean(both[grp %in% g])
+      data.frame(group = g, other = o, libraries = sum(grp %in% g), category = c("both", "this only"), pct = c(b, 100 - b), stringsAsFactors = FALSE)
     })
     do.call(rbind, out)
   },

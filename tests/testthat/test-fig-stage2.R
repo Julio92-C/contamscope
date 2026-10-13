@@ -3,7 +3,7 @@ ctx_for <- function(p, d) list(pal = cs_palette(p), groups = .group_colours(p$co
 
 test_that("08 equals the engine's beneath-the-dominant table; enriched genera are bold", {
   p <- toy_project("summary")
-  b <- p$summary$short_A_R1$beneath
+  b <- p$summary$short_A_R1$beneath; b <- b[b$mean_rel > 0, ]
   d <- .spec_08()$data(p, "short_A_R1")
   expect_equal(d$genus, b$genus); expect_equal(d$pct, 100 * b$mean_rel); expect_equal(d$enriched, b$tissue_enriched)
   expect_equal(range(d$rank), c(p$config$top_n + 1, max(b$rank)))
@@ -41,19 +41,36 @@ test_that("10 shows the top genera of every comparison set, Other completing 100
   expect_match(.spec_10()$applies(p2), "no comparisons")
 })
 
-test_that("11 is skipped without a species rank; with species, shares within each genus add to 100", {
+test_that("11 is skipped without a species rank; with species, it averages within-genus shares per library", {
   p <- toy_project("summary")
   expect_match(.spec_11()$applies(p), "no species")
-  li <- p$filtered$long_A_R1$filt$lineage
-  li$species <- ifelse(seq_len(nrow(li)) %% 2 == 0, paste(li$genus, "alpha"), NA)
-  p$filtered$long_A_R1$filt$lineage <- li
+  fo <- p$filtered$long_A_R1; li <- fo$filt$lineage; cn <- fo$filt$counts
+  # split every genus into 7 species rows with unequal reads, plus one row without a species
+  k <- rep(seq_len(nrow(cn)), each = 8)
+  w <- c(0.30, 0.20, 0.15, 0.12, 0.10, 0.06, 0.04, 0.03)
+  fo$filt$counts <- round(cn[k, , drop = FALSE] * rep(w, nrow(cn)))
+  rownames(fo$filt$counts) <- paste0("f", seq_along(k))
+  li2 <- li[k, ]; rownames(li2) <- rownames(fo$filt$counts)
+  li2$species <- ifelse(rep(1:8, nrow(cn)) == 8, NA, paste(li2$genus, letters[rep(1:8, nrow(cn))]))
+  fo$filt$lineage <- li2; p$filtered$long_A_R1 <- fo
   expect_null(.spec_11()$applies(p))
   d <- .spec_11()$data(p, "long_A_R1")
-  expect_gt(nrow(d), 0)
   expect_lte(length(unique(d$genus)), 4)
   s <- tapply(d$pct, paste(d$genus, d$group), sum); expect_true(all(abs(s - 100) < 1e-9))
+  expect_true(all(c("Other", "unassigned") %in% d$species))
+  expect_true(all(tapply(d$species, paste(d$genus, d$group), function(x) length(setdiff(x, c("Other", "unassigned")))) <= 5))
+  # independent recomputation for one genus and group
+  sm <- p$summary$long_A_R1; gn <- d$genus[1]; g <- d$group[1]
+  l <- sm$libs[sm$grp == g]
+  m <- rowsum(fo$filt$counts[li2$genus %in% gn, l, drop = FALSE], ifelse(is.na(li2$species[li2$genus %in% gn]), "unassigned", li2$species[li2$genus %in% gn]))
+  m <- m[, colSums(m) > 0, drop = FALSE]
+  top <- names(sort(rowMeans(sweep(m, 2, colSums(m), "/"))[setdiff(rownames(m), "unassigned")], decreasing = TRUE))[1]
+  expect_equal(d$pct[d$genus == gn & d$group == g & d$species == top], 100 * mean(m[top, ] / colSums(m)))
   expect_equal(nrow(.spec_11()$data(p, "short_A_R1")), 0)
-  expect_no_error(ggplot2::ggplot_build(.spec_11()$plot(d, ctx_for(p, d))))
+  pal <- cs_palette(p)
+  ctx <- ctx_for(p, d); ctx$pal <- pal
+  ld <- ggplot2::ggplot_build(.spec_11()$plot(d, ctx))$data[[1]]
+  expect_true(pal$colour[pal$rank == "species" & pal$taxon == top] %in% ld$fill)
 })
 
 test_that("12 is one project figure built from cs_robust's cross-platform table", {
@@ -65,6 +82,14 @@ test_that("12 is one project figure built from cs_robust's cross-platform table"
   b <- d[d$panel == "B", ]
   expect_equal(b$value[b$measure == "same library"], cr$bray_curtis_paired)
   expect_equal(b$value[b$measure == "different libraries"], cr$bray_curtis_unpaired)
+  expect_equal(unique(d$rho[d$panel == "A"]), cr$spearman_rho[match(unique(d$classification[d$panel == "A"]), cr$classification)])
+  # the second platform's first classification missing from cs_robust's table: panel A uses the next one
+  p3 <- p; p3$robust$cross <- cr[cr$classification != "long_A_R1", ]
+  d3 <- .spec_12()$data(p3)
+  expect_equal(unique(d3$classification[d3$panel == "A"]), "long_A_R2")
+  f <- tempfile("f12"); dir.create(f)
+  expect_no_error(.draw_project(.spec_12(), p3, "t", f, list(pal = cs_palette(p3), groups = .group_colours(p3$config),
+                                                               labs = .cs_labels(p3$config), cfg = p3$config)))
   a <- d[d$panel == "A", ]
   sm <- p$summary; libs <- intersect(sm[[a$reference[1]]]$libs, sm[[a$classification[1]]]$libs)
   g <- a$genus[1]
@@ -79,10 +104,16 @@ test_that("13 pairs references of the same classifier; both + this-only = 100 pe
   expect_equal(.reference_partner(p$config, "long_B_R2"), "long_B_R1")
   d <- .spec_13()$data(p, "short_A_R2")
   s <- tapply(d$pct, d$group, sum); expect_true(all(abs(s - 100) < 1e-9))
-  sm <- p$summary$short_A_R2; o <- p$summary$short_A_R1
-  found <- rownames(o$rel); g <- p$config$groups[1]
-  manual <- 100 * mean(colSums(sm$rel[rownames(sm$rel) %in% found, sm$grp == g, drop = FALSE]))
-  expect_equal(d$pct[d$group == g & d$category == "both"], manual)
+  # remove one genus from the partner in the first library only: only that library's "both" share drops
+  q <- p; raw <- q$filtered$short_A_R1$raw; sm <- q$summary$short_A_R2
+  k <- sm$libs[1]; g <- sm$grp[1]; gn <- names(which.max(sm$rel[, k]))
+  raw$counts[raw$lineage$genus %in% gn, k] <- 0
+  q$filtered$short_A_R1$raw <- raw
+  d2 <- .spec_13()$data(q, "short_A_R2")
+  drop <- d$pct[d$group == g & d$category == "both"] - d2$pct[d2$group == g & d2$category == "both"]
+  expect_equal(drop, 100 * sm$rel[gn, k] / sum(sm$grp == g))
+  other <- setdiff(unique(d$group), g)
+  expect_equal(d2$pct[d2$group %in% other], d$pct[d$group %in% other])
   p1 <- p
   for (i in names(p1$config$classifications)) p1$config$classifications[[i]]$reference <- "R1"
   expect_match(.spec_13()$applies(p1), "two references")
@@ -101,4 +132,8 @@ test_that("cs_figures stage 2 writes every applicable figure and uses the config
   for (f in c(w$file, w$data_file)) expect_true(file.size(file.path(d, f)) > 0, info = f)
   expect_false(any(grepl("tissue|control", c(idx$title, idx$caption), ignore.case = TRUE)))
   expect_true(all(grepl("BAL", w$title)))
+  pal <- cs_palette(p); d10 <- .spec_10()$data(p, "short_A_R1")
+  ld <- ggplot2::ggplot_build(.spec_10()$plot(d10, ctx_for(p, d10)))$data[[1]]
+  g1 <- setdiff(d10$genus, "Other")[1]
+  expect_true(pal$colour[pal$rank == "genus" & pal$taxon == g1] %in% ld$fill)
 })

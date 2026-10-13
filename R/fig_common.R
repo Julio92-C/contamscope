@@ -59,9 +59,14 @@ cs_palette <- function(project) {
     first <- if (length(tops)) intersect(tissue, tops) else tissue
     unique(c(first, setdiff(utils::head(ctrl, N), first), tissue, ctrl))
   }
-  tops <- unique(unlist(lapply(project$summary, function(s) s$top$genus[s$top$mean_rel > 0])))
+  set_tops <- function(cg) if (is.null(cg)) character(0) else unlist(lapply(split(cg, paste(cg$comparison, cg$set)), function(x)
+    utils::head(x$genus[x$mean_rel > 0][order(-x$mean_rel[x$mean_rel > 0], x$genus[x$mean_rel > 0])], N)))
+  tops <- unique(unlist(lapply(project$summary, function(s) c(s$top$genus[s$top$mean_rel > 0], set_tops(s$comparison_genus)))))
   out <- .assign_colours(ord("genus", tops), "genus", pinned)
-  sp <- ord("species", character(0))
+  # species shown in figure 11 come first, so they get their own colours
+  sp_tops <- if (.has_species(project)) unique(unlist(lapply(names(project$summary), function(id)
+    setdiff(.spec_11()$data(project, id)$species, c(.CS_OTHER_NAME, "unassigned"))))) else character(0)
+  sp <- ord("species", sp_tops)
   if (length(sp)) out <- rbind(out, .assign_colours(sp, "species", pinned))
   rownames(out) <- NULL
   out
@@ -99,6 +104,16 @@ cs_palette <- function(project) {
   col <- c(col, stats::setNames(rep(.CS_GREY_REST, length(extra)), extra))
   if (.CS_OTHER_NAME %in% taxa) col <- c(col, stats::setNames(.CS_OTHER, .CS_OTHER_NAME))
   col
+}
+
+# Fill scale for taxa: one legend key each, except taxa beyond the palette (all grey), which share one key
+.taxon_fill <- function(cols, rest = "Rarer genera", ncol = NULL, plain = character(0)) {
+  grey <- names(cols)[cols == .CS_GREY_REST]
+  br <- setdiff(names(cols), grey[-1])
+  lab <- .italic(br, plain = c(.CS_OTHER_NAME, plain))
+  if (length(grey)) lab[[match(grey[1], br)]] <- rest
+  list(ggplot2::scale_fill_manual(values = cols, limits = names(cols), breaks = br, labels = lab, name = NULL),
+       ggplot2::guides(fill = ggplot2::guide_legend(ncol = ncol)))
 }
 
 .theme_cs <- function() ggplot2::theme_minimal(base_size = 11) +

@@ -25,7 +25,6 @@
       ggplot2::geom_vline(xintercept = utils::head(rng$hi, -1) + 0.5, colour = "white", linewidth = 0.8) +
       ggplot2::scale_x_continuous(breaks = (rng$lo + rng$hi) / 2, labels = gsub(" ", "\n", rng$group), expand = c(0, 0)) +
       ggplot2::scale_y_continuous(expand = c(0, 0)) +
-      ggplot2::scale_fill_manual(values = cols, limits = names(cols), labels = .italic, name = NULL) +
-      ggplot2::guides(fill = ggplot2::guide_legend(ncol = ctx$legend_ncol)) +
+      .taxon_fill(cols, "Rarer genera", ctx$legend_ncol) +
       ggplot2::labs(x = NULL, y = "Relative abundance (%)") + .theme_cs()
   })
