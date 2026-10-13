@@ -27,6 +27,6 @@ test_that("03 plot uses the configured words and marks flagged genera bold", {
   b <- ggplot2::ggplot_build(.spec_03()$plot(d, ctx))
   fl <- as.character(b$plot$scales$get_scales("fill")$get_labels())
   expect_equal(fl, c("Blanks", "BAL libraries"))
-  yl <- vapply(b$plot$scales$get_scales("y")$get_labels(), function(x) paste(deparse(x), collapse = ""), "")
+  yl <- vapply(b$layout$panel_scales_y[[1]]$get_labels(), function(x) paste(deparse(x), collapse = ""), "")
   expect_true(any(grepl("^bold\\(italic", yl)))
 })
