@@ -29,20 +29,21 @@
   full <- paste0(pf, ": ", title)
   if (is.null(d)) return(.fig_row(sp, full, "skipped", paste("no data for", pf), pf))
   rownames(d) <- NULL
-  ctx <- c(ctx0, list(all = d))
+  n <- if (single) 1 else length(ids)
+  sz <- .fig_size(n) * c(1, sp$height %||% 1)
+  ctx <- c(ctx0, list(all = d, legend_ncol = max(1, floor(sz[1] / 2.0))))
+  wrap <- function(x, w_in) paste(strwrap(x, width = floor(9 * w_in)), collapse = "
+")   # titles wrap to the width
   if (single) {
-    fig <- sp$plot(d, ctx) + ggplot2::ggtitle(full)
-    n <- 1
+    fig <- sp$plot(d, ctx) + ggplot2::ggtitle(wrap(full, sz[1]))
   } else {
     plots <- lapply(ids, function(id) {
       di <- d[d$classification == id, , drop = FALSE]
       pl <- if (nrow(di)) sp$plot(di, ctx) else .empty_panel()
-      pl + ggplot2::ggtitle(.panel_title(ctx$cfg, id))
+      pl + ggplot2::ggtitle(wrap(.panel_title(ctx$cfg, id), .fig_size(1)[1]))
     })
-    fig <- .assemble(plots, full, LETTERS[offset + seq_along(ids)])
-    n <- length(ids)
+    fig <- .assemble(plots, wrap(full, sz[1]), LETTERS[offset + seq_along(ids)])
   }
-  sz <- .fig_size(n) * c(1, sp$height %||% 1)
   png <- paste0(stem, ".png"); csv <- paste0(stem, "_data.csv")
   ggplot2::ggsave(file.path(dir, png), fig, width = sz[1], height = sz[2], dpi = 300, bg = "white")
   utils::write.csv(d, file.path(dir, csv), row.names = FALSE)

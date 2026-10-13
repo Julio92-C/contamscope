@@ -57,3 +57,23 @@ test_that("panel chunks, grid, titles and file-safe names", {
   ggplot2::ggsave(f, .assemble(pl, "T", c("E", "F")), width = 4, height = 3, dpi = 72, bg = "white")
   expect_gt(file.size(f), 1000)
 })
+
+test_that("panel titles are unique within a platform; the id is added only for a clash", {
+  cl <- function(plat, a, r) list(platform = plat, classifier = a, reference = r)
+  cfg <- list(classifications = list(x1 = cl("S", "A", "R1"), x2 = cl("S", "A", "R1"), x3 = cl("S", "B", "R1"),
+                                     l1 = cl("L", "A", "R1")))
+  expect_equal(.panel_title(cfg, "x1"), "A + R1 (x1)")
+  expect_equal(.panel_title(cfg, "x2"), "A + R1 (x2)")
+  expect_equal(.panel_title(cfg, "x3"), "B + R1")
+  expect_equal(.panel_title(cfg, "l1"), "A + R1")   # same name on another platform is not a clash
+})
+
+test_that("positions 21-40 take the second fixed colour set, then one grey", {
+  taxa <- sprintf("T%02d", 1:45)
+  a <- .assign_colours(taxa, "genus", list())
+  expect_equal(a$colour[21:40], .CS_COLOURS_2)
+  expect_false(anyDuplicated(a$colour[1:40]) > 0)
+  expect_false(any(a$colour[1:40] == .CS_GREY_REST))
+  expect_true(all(a$colour[41:45] == .CS_GREY_REST))
+  expect_length(.CS_COLOURS_2, 20)
+})

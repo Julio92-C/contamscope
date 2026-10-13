@@ -38,5 +38,6 @@
       ggplot2::facet_wrap(ggplot2::vars(.data$measure), scales = "free_x") +
       ggplot2::scale_y_discrete(labels = function(x) .italic(x, bold = bold)) +
       ggplot2::scale_fill_manual(values = stats::setNames(c("#7F7F7F", "#1F78B4"), set_names), limits = set_names, name = NULL) +
+      ggplot2::guides(fill = ggplot2::guide_legend(ncol = ctx$legend_ncol)) +
       ggplot2::labs(x = NULL, y = NULL) + .theme_cs()
   })

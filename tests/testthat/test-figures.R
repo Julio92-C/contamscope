@@ -16,7 +16,7 @@ test_that("cs_figures writes figure 04 per platform with data, palette and index
   st <- p$filtered$short_B_R2$steps
   expect_equal(dat$pct[dat$classification == "short_B_R2"], st$pct)
   expect_true(all(c("id", "stage", "platform", "file", "data_file", "title", "caption", "status", "reason") %in% names(idx)))
-  expect_match(r$title[1], "^Short-read: Reads removed by the filter \\(% of samples reads\\)$")
+  expect_match(r$title[1], "^Short-read: Reads removed by the filter \\(% of sample reads\\)$")
 })
 
 test_that("cs_figures needs a folder when the project has no output folder", {
@@ -42,4 +42,16 @@ test_that("panel figures draw every legend key so patchwork collects one shared 
     pl <- sp$plot(x, c(ctx, list(all = x)))
     expect_true(isTRUE(pl$layers[[1]]$show.legend), info = sp$id)
   }
+})
+
+test_that("two classifications with the same classifier and reference give two fig-04 bars, each 100%", {
+  p <- toy_project("summary")
+  p$config$classifications$short_A_R2$reference <- "R1"   # now identical in name to short_A_R1
+  d <- fig_dir()
+  idx <- suppressMessages(cs_figures(p, dir = d, stage = 1))
+  r <- idx[idx$id == "04" & idx$platform == "Short-read", ]
+  dat <- utils::read.csv(file.path(d, r$data_file), stringsAsFactors = FALSE)
+  expect_equal(as.vector(tapply(dat$pct, dat$classification, sum)), rep(100, 4))
+  expect_equal(anyDuplicated(vapply(unique(dat$classification), function(i) .panel_title(p$config, i), "")), 0L)
+  expect_equal(length(unique(vapply(unique(dat$classification), function(i) .panel_title(p$config, i), ""))), 4)
 })

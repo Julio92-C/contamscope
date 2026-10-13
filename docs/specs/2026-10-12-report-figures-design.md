@@ -82,8 +82,9 @@ labels.
   the top N genera of the controls (by mean share in the control libraries) not already listed; then every other
   genus; ties broken alphabetically. This way the dominant control genera get their own colours in figure 02;
 - pinned colours from `palette` are taken first; the remaining genera take colours in that order from a fixed
-  20-colour list built from colour-blind-safe sets (Okabe-Ito, Paul Tol muted and light); genera beyond it share
-  one grey; "Other" is a light grey;
+  fixed list: the first 20 from colour-blind-safe sets (Okabe-Ito, Paul Tol muted and light), positions 21-40 from a
+  second fixed set of Paul Tol vibrant, dark, pale and high-contrast colours; genera beyond 40 share one grey;
+  "Other" is a light grey;
 - species (when a species rank exists) get their own ranked map in the same way;
 - group colours: `group_colours`, else a fixed default set in group order.
 

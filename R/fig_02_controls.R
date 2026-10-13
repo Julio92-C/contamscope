@@ -33,6 +33,7 @@
     ggplot2::ggplot(d, ggplot2::aes(.data$x, .data$pct, fill = .data$genus)) +
       ggplot2::geom_col(width = 0.8, position = ggplot2::position_stack(reverse = TRUE), show.legend = TRUE) +
       ggplot2::scale_fill_manual(values = cols, limits = names(cols), labels = .italic, name = NULL) +
+      ggplot2::guides(fill = ggplot2::guide_legend(ncol = ctx$legend_ncol)) +
       ggplot2::labs(x = NULL, y = "% of reads") + .theme_cs() +
       ggplot2::theme(axis.text.x = ggplot2::element_text(angle = 90, vjust = 0.5, hjust = 1, size = 8))
   })

@@ -21,5 +21,6 @@
     ggplot2::ggplot(d, ggplot2::aes(.data$depth, .data$richness, group = .data$sample, colour = .data$group)) +
       ggplot2::geom_line(alpha = 0.7, show.legend = TRUE) +
       ggplot2::scale_colour_manual(values = ctx$groups, limits = ctx$cfg$groups, name = NULL, drop = FALSE) +
+      ggplot2::guides(colour = ggplot2::guide_legend(ncol = ctx$legend_ncol)) +
       ggplot2::labs(x = "Reads", y = "Genera") + .theme_cs()
   })

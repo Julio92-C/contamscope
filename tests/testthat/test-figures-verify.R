@@ -33,3 +33,26 @@ test_that("the figure check is skipped without a cs_run output folder", {
   d <- tempfile("figs"); dir.create(d)
   expect_message(cs_figures(p, dir = d, stage = 1), "figure check skipped")
 })
+
+test_that("the figure check fails when a group, a classification or a step is missing from the data", {
+  skip_if_not(has_py(), "no Python available")
+  out <- tempfile("csfig")
+  p <- suppressWarnings(cs_run(toy_config(), out_dir = out, verify = FALSE, permutations = 99))
+  suppressMessages(cs_figures(p, stage = 1))
+  fd <- file.path(p$out_dir, "figures")
+  drop <- function(file, keep) {
+    f <- file.path(fd, file); x <- utils::read.csv(f, stringsAsFactors = FALSE)
+    utils::write.csv(x[keep(x), ], f, row.names = FALSE)
+  }
+  drop("05_top_genera_Short-read_data.csv", function(x) x$group != x$group[1])   # a group gone
+  expect_warning(.verify_figures(p, fd), "05[|]classification_group[|]present")
+  suppressMessages(cs_figures(p, stage = 1))
+  drop("04_reads_removed_Short-read_data.csv", function(x) x$classification != x$classification[1])
+  expect_warning(.verify_figures(p, fd), "04[|]classifications[|]present")
+  suppressMessages(cs_figures(p, stage = 1))
+  drop("04_reads_removed_Short-read_data.csv", function(x) x$step != x$step[1])
+  expect_warning(.verify_figures(p, fd), "steps[|]present")
+  suppressMessages(cs_figures(p, stage = 1))
+  drop("07_core_heatmap_Short-read_data.csv", function(x) x$group != x$group[1])
+  expect_warning(.verify_figures(p, fd), "rows[|]present")
+})

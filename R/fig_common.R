@@ -4,6 +4,10 @@
 .CS_COLOURS <- c("#E69F00", "#56B4E9", "#009E73", "#F0E442", "#0072B2", "#D55E00", "#CC79A7",
                  "#332288", "#88CCEE", "#44AA99", "#117733", "#999933", "#DDCC77", "#CC6677", "#882255", "#AA4499",
                  "#77AADD", "#EE8866", "#BBCC33", "#FFAABB")
+# Positions 21-40: Paul Tol vibrant, dark, pale and high-contrast colours (beyond 40: one grey)
+.CS_COLOURS_2 <- c("#0077BB", "#33BBEE", "#009988", "#EE7733", "#CC3311", "#EE3377", "#222255", "#225555",
+                   "#225522", "#666633", "#663333", "#BBCCEE", "#CCEEFF", "#CCDDAA", "#EEEEBB", "#FFCCCC",
+                   "#004488", "#DDAA33", "#BB5566", "#99DDFF")
 .CS_GREY_REST <- "#9E9E9E"
 .CS_OTHER <- "#DDDDDD"
 .CS_OTHER_NAME <- "Other"
@@ -37,7 +41,7 @@
   src <- stats::setNames(rep("auto", length(taxa)), taxa)
   pin <- intersect(names(pinned), taxa)
   col[pin] <- toupper(unlist(pinned[pin])); src[pin] <- "pinned"
-  free <- setdiff(.CS_COLOURS, toupper(unlist(pinned)))
+  free <- setdiff(c(.CS_COLOURS, .CS_COLOURS_2), toupper(unlist(pinned)))
   rest <- setdiff(taxa, pin)
   k <- seq_len(min(length(rest), length(free)))
   col[rest[k]] <- free[k]
@@ -102,11 +106,17 @@ cs_palette <- function(project) {
                  panel.grid.minor = ggplot2::element_blank(),
                  plot.background = ggplot2::element_rect(fill = "white", colour = NA))
 
+# "classifier + reference"; when two classifications of a platform would share it, the id is appended
 .panel_title <- function(cfg, id) {
-  cl <- cfg$classifications[[id]]
-  parts <- as.character(c(cl$classifier, cl$reference))
-  parts <- parts[!is.na(parts) & nzchar(parts)]
-  if (length(parts)) paste(parts, collapse = " + ") else id
+  nm <- function(i) {
+    cl <- cfg$classifications[[i]]
+    parts <- as.character(c(cl$classifier, cl$reference))
+    parts <- parts[!is.na(parts) & nzchar(parts)]
+    if (length(parts)) paste(parts, collapse = " + ") else i
+  }
+  me <- nm(id); pf <- as.character(cfg$classifications[[id]]$platform)
+  same <- Filter(function(i) i != id && identical(as.character(cfg$classifications[[i]]$platform), pf), names(cfg$classifications))
+  if (any(vapply(same, nm, "") == me)) paste0(me, " (", id, ")") else me
 }
 
 .panel_chunks <- function(ids, size = 4) unname(split(ids, ceiling(seq_along(ids) / size)))
