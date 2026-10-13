@@ -21,7 +21,7 @@
     rng <- do.call(rbind, lapply(split(d$position, d$group), function(x) data.frame(lo = min(x), hi = max(x))))
     rng$group <- rownames(rng); rng <- rng[order(rng$lo), ]
     ggplot2::ggplot(d, ggplot2::aes(.data$position, .data$pct, fill = .data$genus)) +
-      ggplot2::geom_area(position = ggplot2::position_stack(reverse = TRUE), colour = NA) +
+      ggplot2::geom_area(position = ggplot2::position_stack(reverse = TRUE), colour = NA, show.legend = TRUE) +
       ggplot2::geom_vline(xintercept = utils::head(rng$hi, -1) + 0.5, colour = "white", linewidth = 0.8) +
       ggplot2::scale_x_continuous(breaks = (rng$lo + rng$hi) / 2, labels = gsub(" ", "\n", rng$group), expand = c(0, 0)) +
       ggplot2::scale_y_continuous(expand = c(0, 0)) +

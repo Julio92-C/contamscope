@@ -6,3 +6,4 @@ results/
 .Rproj.user/
 __pycache__/
 !tests/testthat/**
+Rplots.pdf

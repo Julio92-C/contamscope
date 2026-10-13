@@ -19,7 +19,7 @@
   plot = function(d, ctx) {
     d$group <- factor(d$group, levels = ctx$cfg$groups)
     ggplot2::ggplot(d, ggplot2::aes(.data$depth, .data$richness, group = .data$sample, colour = .data$group)) +
-      ggplot2::geom_line(alpha = 0.7) +
+      ggplot2::geom_line(alpha = 0.7, show.legend = TRUE) +
       ggplot2::scale_colour_manual(values = ctx$groups, limits = ctx$cfg$groups, name = NULL, drop = FALSE) +
       ggplot2::labs(x = "Reads", y = "Genera") + .theme_cs()
   })

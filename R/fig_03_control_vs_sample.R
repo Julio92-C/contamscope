@@ -34,7 +34,7 @@
     d$measure <- factor(d$measure, levels = c("prevalence", "share"),
                         labels = c("Prevalence (% of libraries)", "Mean share of reads (%)"))
     ggplot2::ggplot(d, ggplot2::aes(.data$value, .data$genus, fill = .data$set)) +
-      ggplot2::geom_col(position = ggplot2::position_dodge(width = 0.8), width = 0.75) +
+      ggplot2::geom_col(position = ggplot2::position_dodge(width = 0.8), width = 0.75, show.legend = TRUE) +
       ggplot2::facet_wrap(ggplot2::vars(.data$measure), scales = "free_x") +
       ggplot2::scale_y_discrete(labels = function(x) .italic(x, bold = bold)) +
       ggplot2::scale_fill_manual(values = stats::setNames(c("#7F7F7F", "#1F78B4"), set_names), limits = set_names, name = NULL) +

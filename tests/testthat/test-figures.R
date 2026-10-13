@@ -29,3 +29,17 @@ test_that("a spec whose condition fails is listed as skipped", {
   expect_equal(row$status, "skipped"); expect_equal(row$reason, "not applicable here")
   expect_true("04" %in% vapply(.cs_figure_specs(), `[[`, "", "id"))
 })
+
+test_that("panel figures draw every legend key so patchwork collects one shared legend", {
+  # ggplot2 >= 3.5 leaves keys blank for values absent from a panel unless show.legend = TRUE;
+  # the panels' legends then differ and patchwork shows one legend per panel
+  p <- toy_project("summary")
+  ctx <- list(pal = cs_palette(p), groups = .group_colours(p$config), labs = .cs_labels(p$config), cfg = p$config)
+  for (sp in .cs_figure_specs()) {
+    if (isTRUE(sp$single_panel) || sp$id == "07") next
+    x <- sp$data(p, "short_A_R1")
+    x <- cbind(platform = "Short-read", classification = "short_A_R1", panel = "A", x)
+    pl <- sp$plot(x, c(ctx, list(all = x)))
+    expect_true(isTRUE(pl$layers[[1]]$show.legend), info = sp$id)
+  }
+})
