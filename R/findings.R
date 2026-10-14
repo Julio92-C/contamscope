@@ -10,7 +10,8 @@ cs_findings <- function(project) {
       r <- smi$groups[i, ]; g <- r$group
       add(sprintf("%s|%s|libraries", id, g), r$libraries, "groups.csv", "libraries", id, g)
       add(sprintf("%s|%s|genera", id, g), r$genera, "groups.csv", "genera", id, g)
-      add(sprintf("%s|%s|median_reads", id, g), r$median_reads, "groups.csv", "reads", id, g)
+      add(sprintf("%s|%s|median_reads", id, g), r$median_reads, "groups.csv",
+          if (identical(attr(project$filtered[[id]]$raw_all, "units"), "relative")) "parts per million" else "reads", id, g)
       tp <- smi$top[smi$top$group == g & smi$top$rank == 1, ]
       if (nrow(tp)) {
         add(sprintf("%s|%s|top_genus", id, g), tp$genus, "top_genera.csv", "genus", id, g)
@@ -106,7 +107,8 @@ cs_write <- function(project, dir) {
   jsonlite::write_json(list(groups = I(as.character(unlist(cfg$groups))), min_reads_taxon = f$min_reads_taxon,
     min_lib_reads = f$min_lib_reads, remove_genera = I(as.character(unlist(f$remove_genera))), high_load = cfg$high_load,
     top_n = cfg$top_n, enrichment_fold = cfg$enrichment_fold, fold_change = cfg$fold_change, seed = cfg$seed,
-    methods = lapply(project$filtered, `[[`, "method"), decontam = dec),
+    methods = lapply(project$filtered, `[[`, "method"), decontam = dec,
+    shotgun = lapply(project$filtered, function(fo) isTRUE(attr(fo$raw_all, "shotgun")))),
     file.path(st, "params.json"), auto_unbox = TRUE, pretty = TRUE, null = "null", na = "null")
   jsonlite::write_json(cs_findings(project), file.path(dir, "findings.json"), auto_unbox = TRUE, pretty = TRUE,
                        digits = NA, na = "null")

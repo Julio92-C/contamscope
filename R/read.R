@@ -53,7 +53,7 @@ cs_read <- function(config) {
   for (x in cfg$classifications) {
     if (!x$adapter %in% names(ad))
       stop("cs_read: unknown adapter '", x$adapter, "' for ", x$id, " (known: ", paste(names(ad), collapse = ", "), ")")
-    if (!file.exists(cs_path(cfg, x$path))) {
+    if (!length(Sys.glob(cs_path(cfg, x$path)))) {                  # a path or a glob
       pending <- c(pending, x$id)
       notes <- c(notes, sprintf("%s: output not found (%s) - shown as pending", x$id, x$path))
       next
@@ -63,6 +63,9 @@ cs_read <- function(config) {
     if (!is.null(dec)) attr(tab, "decontaminated") <- .align_samples(dec, samples, x$id)
     for (k in c("id", "platform", "classifier", "reference")) attr(tab, k) <- x[[k]]
     notes <- c(notes, attr(tab, "notes"))
+    if (length(attr(tab, "adapter_notes"))) notes <- c(notes, paste0(x$id, ": ", attr(tab, "adapter_notes")))
+    if (identical(attr(tab, "units"), "relative"))
+      notes <- c(notes, sprintf("%s: relative abundances, scaled to parts per million; the read thresholds apply to parts per million and rarefaction is skipped", x$id))
     tables[[x$id]] <- tab
   }
   if (!length(tables)) stop("cs_read: no classification output was found")

@@ -23,6 +23,22 @@ p <- cs_run("my_project/contamscope.yml") # CSVs + findings.json + verification 
 To try it on the bundled synthetic data:
 `cs_run(system.file("extdata", "toy", "contamscope.yml", package = "contamscope"), out_dir = tempdir())`
 
+## Shotgun data
+
+Shotgun profiler outputs are classifications like any other (spec `docs/specs/2026-10-14-shotgun-adapters-design.md`):
+
+| `adapter:` | Input |
+|---|---|
+| `kraken2` | a folder of per-sample Kraken2 reports or Bracken reports (`bracken -w`); `pattern:` and `sample_regex:` pick the files and the library code |
+| `taxpasta` | nf-core/taxprofiler's merged taxpasta table, made with `--add-lineage --add-rank-lineage` (and `--add-rank` for MetaPhlAn/mOTUs); `profiler:` names the profiler |
+| `metaphlan` | a merged MetaPhlAn 3/4 table, or a folder of profiles (`-t rel_ab_w_read_stats` gives estimated reads) |
+
+taxprofiler names Kraken2 reports `<sample>_<db>.kraken2.kraken2.report.txt`; take the library code with
+`sample_regex: "^(.+)_<db>\\."` (the first group is the code).
+
+Unclassified, host (phylum Chordata) and other non-bacterial reads are separate filter steps. Relative abundances are
+scaled to parts per million: the read thresholds then apply to parts per million and rarefaction is skipped.
+
 ## Figures
 
 After `p <- cs_run("contamscope.yml")`, run `cs_figures(p)`. It writes, in `<output folder>/figures/`:

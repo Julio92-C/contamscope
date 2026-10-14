@@ -21,15 +21,17 @@
     reads <- colSums(fo$raw$counts[, ctrl, drop = FALSE])
     data.frame(control = rep(ctrl, each = nrow(keep)),
                control_type = rep(as.character(s$control_type[match(ctrl, s$sample_code)]), each = nrow(keep)),
-               reads = rep(unname(reads), each = nrow(keep)), genus = rep(rownames(keep), times = length(ctrl)),
+               reads = rep(unname(reads), each = nrow(keep)),
+               unit = if (identical(attr(fo$raw_all, "units"), "relative")) " ppm" else "",
+               genus = rep(rownames(keep), times = length(ctrl)),
                pct = 100 * as.vector(keep), stringsAsFactors = FALSE)
   },
   plot = function(d, ctx) {
     cols <- .taxon_colours(ctx$all$genus, ctx$pal)
     d$genus <- factor(d$genus, levels = names(cols))
-    lab <- unique(d[, c("control", "reads")])
+    lab <- unique(d[, c("control", "reads", "unit")])
     d$x <- factor(d$control, levels = lab$control,
-                  labels = sprintf("%s\n(%s)", lab$control, format(lab$reads, big.mark = ",", trim = TRUE)))
+                  labels = sprintf("%s\n(%s%s)", lab$control, format(lab$reads, big.mark = ",", trim = TRUE), lab$unit))
     ggplot2::ggplot(d, ggplot2::aes(.data$x, .data$pct, fill = .data$genus)) +
       ggplot2::geom_col(width = 0.8, position = ggplot2::position_stack(reverse = TRUE), show.legend = TRUE) +
       .taxon_fill(cols, "Rarer genera", ctx$legend_ncol) +

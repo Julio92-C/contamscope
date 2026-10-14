@@ -1,0 +1,7 @@
+taxonomy_id	name	rank	lineage	rank_lineage	S1	S2
+0					900000	600000
+2	Bacteria	domain	cellular organisms;Bacteria	cellular root;domain	900000	950000
+561	Escherichia	genus	cellular organisms;Bacteria;Pseudomonadota;Gammaproteobacteria;Enterobacterales;Enterobacteriaceae;Escherichia	cellular root;domain;phylum;class;order;family;genus	900000	600000
+562	Escherichia coli	species	cellular organisms;Bacteria;Pseudomonadota;Gammaproteobacteria;Enterobacterales;Enterobacteriaceae;Escherichia;Escherichia coli	cellular root;domain;phylum;class;order;family;genus;species	900000	600000
+1301	Streptococcus	genus	cellular organisms;Bacteria;Bacillota;Bacilli;Lactobacillales;Streptococcaceae;Streptococcus	cellular root;domain;phylum;class;order;family;genus	0	350000
+1302	Streptococcus gordonii	species	cellular organisms;Bacteria;Bacillota;Bacilli;Lactobacillales;Streptococcaceae;Streptococcus;Streptococcus gordonii	cellular root;domain;phylum;class;order;family;genus;species	0	350000

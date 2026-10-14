@@ -25,6 +25,8 @@ classifications:                      # the first classification of each platfor
      classifier: DADA2, reference: ref1}
   # adapters: generic_tsv (path + optional lineage), biom (JSON BIOM 1.0), ampliseq_dada2,
   #           ampliseq_kraken2 (taxonomy: glob), wf16s (abundance_table_species.tsv or its run folder)
+  # shotgun:  kraken2 (folder of Kraken2/Bracken reports; pattern:, sample_regex:), taxpasta (taxprofiler
+  #           merged table with lineage + rank_lineage), metaphlan (merged table or folder of profiles)
   # per-classification options: taxonomy, asv_table, decontaminated: true, decontam: {method: precomputed}
 
 filter:

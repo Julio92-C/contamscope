@@ -1,0 +1,15 @@
+ 10.00	10	10	U	0	unclassified
+ 90.00	90	0	R	1	root
+ 85.00	85	0	R1	131567	  cellular organisms
+ 80.00	80	0	D	2	    Bacteria
+ 80.00	80	0	P	1224	      Pseudomonadota
+ 80.00	80	0	C	1236	        Gammaproteobacteria
+ 80.00	80	0	O	91347	          Enterobacterales
+ 80.00	80	0	F	543	            Enterobacteriaceae
+ 80.00	80	30	G	561	              Escherichia
+ 50.00	50	50	S	562	                Escherichia coli
+  5.00	5	0	D	2759	    Eukaryota
+  5.00	5	0	P	7711	      Chordata
+  5.00	5	0	G	9605	        Homo
+  5.00	5	5	S	9606	          Homo sapiens
+  5.00	5	5	R1	10239	  Viruses

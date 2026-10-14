@@ -1,0 +1,8 @@
+ 80.00	80	0	R	1	root
+ 80.00	80	0	D	2	  Bacteria
+ 80.00	80	0	P	1239	    Bacillota
+ 80.00	80	0	C	91061	      Bacilli
+ 80.00	80	0	O	186826	        Lactobacillales
+ 80.00	80	0	F	1300	          Streptococcaceae
+ 80.00	80	0	G	1301	            Streptococcus
+ 80.00	80	80	S	1302	              Streptococcus gordonii

@@ -1,6 +1,7 @@
 cs_adapters <- function() list(
   generic_tsv = adapt_generic_tsv, biom = adapt_biom, ampliseq_dada2 = adapt_ampliseq_dada2,
-  ampliseq_kraken2 = adapt_ampliseq_kraken2, wf16s = adapt_wf16s)
+  ampliseq_kraken2 = adapt_ampliseq_kraken2, wf16s = adapt_wf16s,
+  kraken2 = adapt_kraken2, taxpasta = adapt_taxpasta, metaphlan = adapt_metaphlan)
 
 # ---- generic tab-separated table ------------------------------------------------------------------
 adapt_generic_tsv <- function(x, cfg) {
@@ -85,24 +86,6 @@ adapt_ampliseq_dada2 <- function(x, cfg) {
   f <- .ampliseq_files(x, cfg, "dada2/ASV_tax_species.user.tsv")
   tax <- .read_tsv(f$taxf, c("ASV_ID", "Kingdom", "Phylum", "Class", "Order", "Family", "Genus"), "DADA2 taxonomy")
   .attach_decontaminated(.ampliseq_dada2_table(f$asv, tax), x, f, function(a) .ampliseq_dada2_table(a, tax))
-}
-
-# Lineage (D, P, C, O, F, G, S) of every taxid in a Kraken2 report, from its indentation. Needed for
-# custom databases, for which ampliseq leaves the rank columns empty.
-kraken2_report_lineage <- function(report) {
-  x <- utils::read.delim(report, header = FALSE, quote = "", stringsAsFactors = FALSE,
-                         col.names = c("pct", "clade", "direct", "rank", "taxid", "name"))
-  depth <- nchar(sub("\\S.*$", "", x$name)) %/% 2
-  name <- trimws(x$name)
-  codes <- c("D", "P", "C", "O", "F", "G", "S")
-  out <- matrix(NA_character_, nrow(x), 7, dimnames = list(as.character(x$taxid), codes))
-  stack_name <- character(0); stack_rank <- character(0)
-  for (i in seq_len(nrow(x))) {
-    keep <- seq_len(min(depth[i], length(stack_name)))
-    stack_name <- c(stack_name[keep], name[i]); stack_rank <- c(stack_rank[keep], x$rank[i])
-    for (k in seq_along(stack_rank)) if (stack_rank[k] %in% codes) out[i, stack_rank[k]] <- stack_name[k]
-  }
-  out
 }
 
 .ampliseq_kraken2_table <- function(asv, tax, taxf) {
