@@ -10,6 +10,7 @@ cs_draft_source <- function(project, dir, figures = file.path(dir, "figures"), o
   if (!file.exists(index_file)) stop("cs_draft_source: no figures index at ", index_file, "; run cs_figures first")
   idx <- utils::read.csv(index_file, stringsAsFactors = FALSE, colClasses = c(id = "character"))
   idx$platform[is.na(idx$platform)] <- ""
+  idx$part <- .figure_part(idx$file)
   cfg <- project$config; L <- .cs_labels(cfg); G <- as.character(unlist(cfg$groups))
   ids <- vapply(cs_findings(project), `[[`, "", "id")
   has <- function(id) id %in% ids
@@ -23,20 +24,23 @@ cs_draft_source <- function(project, dir, figures = file.path(dir, "figures"), o
   placed <- character()
   x <- character()
   put <- function(...) x <<- c(x, paste0(...), "")
+  # every file of a figure (a platform with more than 4 classifications has parts _p2, _p3, ...)
   fig <- function(id, platform = "") {
     r <- idx[idx$id == id & idx$platform == platform, , drop = FALSE]
     if (!nrow(r)) r <- idx[idx$id == id & idx$platform == "" & idx$status != "written", , drop = FALSE]   # skipped for every platform
-    if (!nrow(r) || (r$status[1] != "written" && paste(id, r$platform[1]) %in% placed)) return(invisible())
+    if (!nrow(r) || paste(id, r$platform[1]) %in% placed) return(invisible())
     placed <<- c(placed, paste(id, r$platform[1]))
-    if (r$status[1] == "written") put("![", id, if (nzchar(platform)) paste0(" ", platform), "]")
-    else put("<!-- Figure ", id, if (nzchar(platform)) paste0(" (", platform, ")"), " not drawn: ", r$reason[1], " -->")
+    for (k in seq_len(nrow(r))) {
+      if (r$status[k] == "written") put("![", id, if (nzchar(platform)) paste0(" ", platform), if (r$part[k] > 1) paste0(" #", r$part[k]), "]")
+      else put("<!-- Figure ", id, if (nzchar(platform)) paste0(" (", platform, ")"), " not drawn: ", r$reason[k], " -->")
+    }
   }
   group_lines <- function(id) {
     for (g in G) {
       if (!has(sprintf("%s|%s|libraries", id, g))) next
       top <- if (has(sprintf("%s|%s|top_genus", id, g)))
         sprintf("; top genus %s (%s%%)", tk(sprintf("%s|%s|top_genus", id, g)), tk(sprintf("%s|%s|top_genus_pct", id, g), ".1f")) else ""
-      x <<- c(x, sprintf("- %s: %s libraries, median %s reads, %s genera%s.", g, tk(sprintf("%s|%s|libraries", id, g)),
+      x <<- c(x, sprintf("- %s: libraries %s, median %s reads, %s genera%s.", g, tk(sprintf("%s|%s|libraries", id, g)),
                          tk(sprintf("%s|%s|median_reads", id, g)), tk(sprintf("%s|%s|genera", id, g)), top))
     }
     x <<- c(x, "")
@@ -89,11 +93,14 @@ cs_draft_source <- function(project, dir, figures = file.path(dir, "figures"), o
       ph("why this method and threshold."))
   for (i in cls) {
     m <- sprintf("config|decontam|%s|method", i); t <- sprintf("config|decontam|%s|threshold", i)
-    fl <- ids[startsWith(ids, sprintf("decontam|%s|", i)) & grepl("\\|genus\\|", ids)]
     thr <- .decontam_cfg(cfg, i)$threshold
-    hit <- fl[grepl(sprintf("\\|%s\\|flagged$", format(thr)), fl) & grepl(sprintf("decontam\\|%s\\|%s\\|", i, project$filtered[[i]]$method), fl)]
-    x <- c(x, sprintf("- %s (%s): %s, threshold %s%s.", .panel_title(cfg, i), pf_of(i), tk(m), if (has(t)) tk(t) else "none",
-                      if (length(hit) == 1) sprintf("; %s genera flagged", tk(hit)) else ""))
+    method <- project$filtered[[i]]$method
+    # the flagged count at the configured threshold (same id format as cs_findings); none for precomputed/none
+    hit <- if (is.null(thr) || method %in% c("precomputed", "none")) character() else
+      sprintf("decontam|%s|%s|genus|%s|flagged", i, method, thr)
+    x <- c(x, sprintf("- %s (%s): %s%s%s.", .panel_title(cfg, i), pf_of(i), tk(m),
+                      if (has(t) && !method %in% c("precomputed", "none")) paste0(", threshold ", tk(t)) else "",
+                      if (length(hit) && has(hit)) sprintf("; %s genera flagged", tk(hit)) else ""))
   }
   x <- c(x, "")
   put("## Summary measures")
@@ -151,9 +158,8 @@ cs_draft_source <- function(project, dir, figures = file.path(dir, "figures"), o
   gr <- ids[startsWith(ids, "robust|")]
   if (length(gr)) {
     put("Each statement below was tested in every classification:")
-    lab <- sub("^robust\\|", "", gr)
-    gen <- project$robust$grid$genus[match(lab, project$robust$grid$statement)]
-    lab <- vapply(seq_along(lab), function(k) if (is.na(gen[k])) lab[k] else sub(gen[k], paste0("*", gen[k], "*"), lab[k], fixed = TRUE), "")
+    grid <- project$robust$grid
+    lab <- vapply(sub("^robust\\|", "", gr), function(s) .statement_text(grid[match(s, grid$statement), ], G[1], tk, s), "")
     x <- c(x, sprintf("- %s: %s.", lab, vapply(gr, tk, "")), "")
   }
   put("**Classification carried forward.** ", ph("which classification, and why."))
@@ -174,6 +180,24 @@ cs_draft_source <- function(project, dir, figures = file.path(dir, "figures"), o
   }
   writeLines(enc2utf8(x), con <- file(out, open = "w", encoding = "UTF-8")); close(con)
   invisible(out)
+}
+
+# a robustness statement (robust.R's .statements) with its settings as tokens and the genus in italics
+.statement_text <- function(r, ref, tk, fallback) {
+  if (!nrow(r) || is.na(r$type)) return(fallback)
+  gn <- paste0("*", r$genus, "*")
+  switch(r$type,
+         top = sprintf("%s among the top %s genera of %s", gn, tk("config|top_n"), ref),
+         dominance = sprintf("%s more dominated by its top %s genera than any other group", r$group, tk("config|top_n")),
+         fold = sprintf("%s at least %sx higher in %s than in %s", gn, tk("config|fold_change"), r$group, ref),
+         subset = sprintf("more %s than %s libraries carry > %s %s", r$group, ref, tk("config|high_load", ".0%"), gn),
+         fallback)
+}
+
+# part of a figure from its file name: _p2 -> 2, otherwise 1
+.figure_part <- function(file) {
+  p <- suppressWarnings(as.integer(sub("^.*_p(\\d+)\\.png$", "\\1", file)))
+  ifelse(is.na(p) | !grepl("_p\\d+\\.png$", file), 1L, p)
 }
 
 # path of `path` relative to directory `dir` (both existing)

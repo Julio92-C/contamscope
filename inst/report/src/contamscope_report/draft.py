@@ -16,7 +16,8 @@ ESCAPED_ASTERISK = "\x00"
 TOKEN = re.compile(r"\{\{(.*?)\}\}")
 MARKUP = re.compile(r"(\*\*[^*]+\*\*|\*[^*]+\*)")
 FORMAT_SPEC = re.compile(r"^[<>=^]?[+\- ]?#?0?\d*[,_]?(\.\d+)?[bcdeEfFgGnosxX%]?$")
-FIGURE_LINE = re.compile(r"^!\[(\d+)(?:\s+(.+?))?\]$")
+FIGURE_LINE = re.compile(r"^!\[(\d+)(?:\s+(.+?))?(?:\s+#(\d+))?\]$")
+PART = re.compile(r"_p(\d+)\.png$")
 TYPED_NUMBER = re.compile(r"(?<![\w.,])\d+(?:[.,]\d+)*(?![\w])")
 NUMBERED_REF = re.compile(r"\b(?:Figures?|Tables?)\s+\d+")
 ITALIC_UNITS = {"genus", "species"}
@@ -62,8 +63,14 @@ def _figures_index(path):
         for row in csv.DictReader(fh):
             platform = row.get("platform") or ""
             platform = "" if platform == "NA" else platform
-            out[(row["id"], platform)] = row
+            part = PART.search(row.get("file") or "")
+            out[(row["id"], platform, int(part.group(1)) if part else 1)] = row
     return out
+
+
+def _figure_key(payload):
+    fid, platform, part = payload
+    return fid, platform or "", int(part or 1)
 
 
 def _blocks(body):
@@ -100,7 +107,7 @@ def _blocks(body):
 def load(source_path):
     source_path = os.path.abspath(source_path)
     base = os.path.dirname(source_path)
-    with open(source_path, encoding="utf-8") as fh:
+    with open(source_path, encoding="utf-8-sig") as fh:
         meta, body = _front_matter(fh.read())
     problems = []
     for key in ("findings", "figures"):
@@ -144,12 +151,19 @@ def _resolve(draft, inner, where):
             fid, spec = head.strip(), tail.strip()
     f = draft.findings.get(fid)
     if f is None:
-        draft.errors.append(f"{where}: unknown finding '{fid}'")
+        head = fid.rsplit(":", 1)[0].strip() if ":" in fid else None
+        if head in draft.findings:
+            draft.errors.append(f"{where}: bad format spec '{fid.rsplit(':', 1)[1]}' for '{head}'")
+        else:
+            draft.errors.append(f"{where}: unknown finding '{fid}'")
         return None
     if f.get("verified") is False:
         draft.errors.append(f"{where}: finding '{fid}' failed the independent check")
         return None
     value = f.get("value")
+    if value is None or value == {}:
+        draft.errors.append(f"{where}: finding '{fid}' has no value (NA)")
+        return None
     try:
         text = _format(value, spec)
     except (ValueError, TypeError):
@@ -159,7 +173,7 @@ def _resolve(draft, inner, where):
     if f.get("verified") is None and not setting and fid not in draft.used:
         draft.notes.setdefault((where, "unchecked"), []).append(fid)
     draft.used[fid] = (text, "setting" if setting else f.get("verified"))
-    return text, f.get("unit") in ITALIC_UNITS
+    return text, isinstance(value, str) and f.get("unit") in ITALIC_UNITS
 
 
 def inline(draft, text, where):
@@ -207,7 +221,9 @@ def _table_rows(rows):
 
 def check(draft):
     """Resolves every token and runs the checks; fills draft.errors / draft.warnings."""
-    _prose_checks(draft, draft.title, "title")
+    for where, text in [("title", draft.title)] + [("authors", str(a)) for a in draft.authors]:
+        inline(draft, text, where)
+        _prose_checks(draft, text, where)
     for k, (kind, payload, heading) in enumerate(draft.blocks):
         where = f"under '{heading}'" if heading else "before the first heading"
         if kind == "heading":
@@ -225,15 +241,18 @@ def check(draft):
         elif kind == "table":
             caption, rows = payload
             cells = _table_rows(rows)
+            for r in rows:
+                if not r.startswith("|"):
+                    draft.errors.append(f"{where}: table line does not start with '|': {r[:40]!r}")
             if len(cells) < 1 or len({len(r) for r in cells}) != 1:
                 draft.errors.append(f"{where}: the table needs a header row and rows with the same number of cells")
             for c in [caption] + [c for r in cells for c in r]:
                 inline(draft, c, where)
                 _prose_checks(draft, c, where)
         elif kind == "figure":
-            fid, platform = payload
-            row = draft.figures.get((fid, platform or ""))
-            label = f"figure {fid}{' ' + platform if platform else ''}"
+            fid, platform, part = payload
+            row = draft.figures.get(_figure_key(payload))
+            label = f"figure {fid}{' ' + platform if platform else ''}{' #' + part if part else ''}"
             if row is None:
                 draft.errors.append(f"{where}: {label} is not in the figures index")
             elif row.get("status") != "written":
@@ -249,7 +268,7 @@ def _plural(n, word):
 
 
 def _summarise(draft):
-    """One warning per section and kind, in document order."""
+    """One warning per section and kind."""
     for (where, kind), items in draft.notes.items():
         if kind == "unchecked":
             draft.warnings.append(f"{where}: {_plural(len(items), 'finding')} not covered by the independent check "
@@ -300,7 +319,7 @@ def write(draft, out_path):
     t = d.add_heading("", level=0)
     _runs(t, inline(quiet, draft.title, "title"))
     if draft.authors:
-        d.add_paragraph(", ".join(str(a) for a in draft.authors))
+        _runs(d.add_paragraph(), inline(quiet, ", ".join(str(a) for a in draft.authors), ""))
     nfig = ntab = 0
     for kind, payload, _ in draft.blocks:
         if kind == "heading":
@@ -312,13 +331,13 @@ def write(draft, out_path):
                 _runs(d.add_paragraph(style="List Bullet"), inline(quiet, b, ""))
         elif kind == "figure":
             nfig += 1
-            row = draft.figures[(payload[0], payload[1] or "")]
+            row = draft.figures[_figure_key(payload)]
             d.add_picture(os.path.join(draft.figures_dir, row["file"]), width=Cm(FIGURE_WIDTH_CM))
             d.paragraphs[-1].alignment = WD_ALIGN_PARAGRAPH.CENTER
             cap = d.add_paragraph(style="Caption")
             cap.add_run(f"Figure {nfig}. ").bold = True
             text = row["title"].rstrip(".") + "."
-            if row.get("caption"):
+            if row.get("caption") and row["caption"] != "NA":
                 text += " " + row["caption"]
             cap.add_run(text)
         elif kind == "table":
@@ -345,7 +364,7 @@ def write_log(draft, out_path, log_path):
              "## Warnings", ""]
     lines += [f"- {w}" for w in draft.warnings] or ["None."]
     lines += ["", "## Findings used", "", "| Finding | Value | Checked |", "|---|---|---|"]
-    lines += [f"| {k} | {v} | {c if c == 'setting' else 'yes' if c else 'not covered' if c is None else 'no'} |"
+    lines += [f"| {k.replace('|', chr(92) + '|')} | {v} | {c if c == 'setting' else 'yes' if c else 'not covered' if c is None else 'no'} |"
               for k, (v, c) in draft.used.items()]
     with open(log_path, "w", encoding="utf-8", newline="\n") as fh:
         fh.write("\n".join(lines) + "\n")
@@ -356,14 +375,18 @@ def build(source_path, out=None, check_only=False):
     if draft.errors:
         raise DraftError(draft.errors)
     out = os.path.abspath(out or os.path.join(os.path.dirname(os.path.abspath(source_path)), "report_round1.docx"))
+    log = os.path.splitext(out)[0] + "_draft_log.md"
     if check_only:
+        if os.path.exists(out):
+            draft.warnings.append(f"{out} exists; a build would need --out")
         return draft, None
-    if os.path.exists(out):
-        raise DraftError([f"{out} exists; a draft is never written over an existing report (choose --out)"])
+    for path in (out, log):
+        if os.path.exists(path):
+            raise DraftError([f"{path} exists; a draft is never written over an existing report (choose --out)"])
     if not os.path.isdir(os.path.dirname(out)):
         raise DraftError([f"output directory not found: {os.path.dirname(out)}"])
     write(draft, out)
-    write_log(draft, out, os.path.splitext(out)[0] + "_draft_log.md")
+    write_log(draft, out, log)
     return draft, out
 
 

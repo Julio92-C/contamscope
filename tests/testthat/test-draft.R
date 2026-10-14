@@ -34,8 +34,11 @@ test_that("labels and report details come from the config; an existing source is
                  report = list(title = "Airway report", authors = list("A. Author", "B. Author")))
   x <- readLines(r$src, encoding = "UTF-8")
   expect_equal(x[2:3], c("title: \"Airway report\"", "authors: [\"A. Author\",\"B. Author\"]"))
-  body <- x[!grepl("\\{\\{|^<!--|^!\\[", x)]
-  expect_false(any(grepl("tissue|control", body, ignore.case = TRUE)))
+  body <- gsub("\\{\\{[^}]*\\}\\}", "", x[!grepl("^<!--|^!\\[", x)])      # prose around the tokens
+  expect_false(any(grepl("tissue|control", body, ignore.case = TRUE)), info = paste(grep("tissue|control", body, value = TRUE, ignore.case = TRUE), collapse = "\n"))
+  expect_false(any(grepl("(?<![\\w.,#])\\d+(?![\\w])", body[-(1:6)], perl = TRUE)),     # no number typed in the prose
+               info = paste(grep("(?<![\\w.,#])\\d+(?![\\w])", body[-(1:6)], value = TRUE, perl = TRUE), collapse = "\n"))
+  expect_true(any(grepl("^- \\*Staphylococcus\\* among the top \\{\\{config\\|top_n\\}\\} genera of Normal: ", x)))
   expect_true(any(grepl("BAL libraries", x)) && any(grepl("blanks", x)))
   writeLines("edited", r$src)
   expect_error(cs_draft_source(r$p, r$d), "exists and may have been edited")
@@ -54,4 +57,18 @@ test_that("contamscope-draft builds the toy skeleton", {
   expect_null(attr(out, "status"), info = paste(out, collapse = "\n"))
   expect_true(file.exists(file.path(r$d, "report_round1.docx")))
   expect_true(file.exists(file.path(r$d, "report_round1_draft_log.md")))
+})
+
+test_that("a figure split into parts places every part once", {
+  r <- draft_run()
+  f <- file.path(r$d, "figures", "figures.csv")
+  idx <- utils::read.csv(f, stringsAsFactors = FALSE, colClasses = c(id = "character"))
+  extra <- idx[idx$id == "05" & idx$platform == "Short-read", ]
+  extra$file <- sub("[.]png$", "_p2.png", extra$file)
+  file.copy(file.path(r$d, "figures", idx$file[idx$id == "05" & idx$platform == "Short-read"]), file.path(r$d, "figures", extra$file))
+  utils::write.csv(rbind(idx, extra), f, row.names = FALSE)
+  x <- readLines(cs_draft_source(r$p, r$d, overwrite = TRUE), encoding = "UTF-8")
+  expect_equal(sum(x == "![05 Short-read]"), 1)
+  expect_equal(sum(x == "![05 Short-read #2]"), 1)
+  expect_equal(.figure_part(c("a_p2.png", "a.png", "b_p10.png", NA)), c(2L, 1L, 10L, 1L))
 })

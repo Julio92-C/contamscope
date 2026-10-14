@@ -17,12 +17,18 @@ FINDINGS = [
     {"id": "c1|Cancer|median_reads", "value": 54847.5, "unit": "reads", "verified": True},
     {"id": "robust|x", "value": "robust", "unit": "verdict", "verified": None},
     {"id": "bad|x", "value": 3, "unit": "genera", "verified": False},
+    {"id": "na|x", "value": None, "unit": "holds per patient", "verified": None},
+    {"id": "dec|species", "value": 4, "unit": "species", "verified": True},
 ]
 FIGS = [
     {"id": "01", "stage": "1", "platform": "ONT", "file": "01_rarefaction_ONT.png", "data_file": "",
      "title": "ONT: Rarefaction of tissue libraries", "caption": "One line per library.", "status": "written", "reason": ""},
     {"id": "12", "stage": "2", "platform": "NA", "file": "12_cross_platform.png", "data_file": "",
      "title": "Agreement between platforms", "caption": "A and B.", "status": "written", "reason": ""},
+    {"id": "05", "stage": "1", "platform": "ONT", "file": "05_top_genera_ONT.png", "data_file": "",
+     "title": "ONT: Top genera", "caption": "NA", "status": "written", "reason": ""},
+    {"id": "05", "stage": "1", "platform": "ONT", "file": "05_top_genera_ONT_p2.png", "data_file": "",
+     "title": "ONT: Top genera", "caption": "Second part.", "status": "written", "reason": ""},
     {"id": "11", "stage": "2", "platform": "ONT", "file": "", "data_file": "", "title": "Species",
      "caption": "", "status": "skipped", "reason": "no species rank in any classification"},
 ]
@@ -60,7 +66,7 @@ def make(tmp_path, body=BODY, front="title: Toy report\nauthors: [A. Author, B. 
         w = csv.DictWriter(fh, fieldnames=list(FIGS[0]))
         w.writeheader()
         w.writerows(FIGS)
-    for f in ("01_rarefaction_ONT.png", "12_cross_platform.png"):
+    for f in ("01_rarefaction_ONT.png", "12_cross_platform.png", "05_top_genera_ONT.png", "05_top_genera_ONT_p2.png"):
         (figs / f).write_bytes(tiny_png())
     src = tmp_path / "draft_source.md"
     src.write_text(f"---\n{front}findings: findings.json\nfigures: figures/figures.csv\n---\n{body}", encoding="utf-8")
@@ -92,7 +98,7 @@ def test_values_markup_figures_and_tables(tmp_path):
     assert d.paragraphs[0].text == "Toy report" and d.paragraphs[1].text == "A. Author, B. Author"
     assert 'w:val="en-GB"' in d.styles.element.xml
     log = (tmp_path / "report_round1_draft_log.md").read_text(encoding="utf-8")
-    assert "| c1|Normal|libraries | 47 | yes |" in log and "robust|x" in log
+    assert "| c1\|Normal\|libraries | 47 | yes |" in log and "robust|x" in log
     assert any("robust|x" in w and "not covered" in w for w in draft.warnings)
 
 
@@ -101,8 +107,11 @@ def test_values_markup_figures_and_tables(tmp_path):
     ("{{bad|x}}", "failed the independent check"),
     ("{{c1|Normal|top_genus:.1f}}", "does not apply"),
     ("{{c1|Normal|libraries", "unbalanced"),
-    ("![05 ONT]", "not in the figures index"),
+    ("![06 ONT]", "not in the figures index"),
     ("![11 ONT]", "was not written (no species rank"),
+    ("{{na|x}}", "has no value (NA)"),
+    ("{{c1|Normal|libraries:.1q}}", "bad format spec '.1q'"),
+    ("![05 ONT #3]", "not in the figures index"),
 ])
 def test_errors_write_nothing(tmp_path, snippet, message):
     src = make(tmp_path, body=f"# A\nText {snippet} here.\n" if not snippet.startswith("!") else f"# A\nText.\n\n{snippet}\n")
@@ -144,3 +153,39 @@ def test_rounds_tool_edits_the_draft(tmp_path, capsys):
     printed = capsys.readouterr().out
     assert "reject-ours: pass" in printed and "author: pass" in printed
     assert (tmp_path / "report_round2.docx").exists()
+
+
+def test_figure_parts_species_counts_and_bom(tmp_path):
+    body = "# A\nCounts: {{dec|species}} species.\n\n![05 ONT]\n\n![05 ONT #2]\n"
+    src = make(tmp_path, body=body)
+    src.write_bytes(b"\xef\xbb\xbf" + src.read_bytes())                      # a BOM, as Notepad writes
+    _, out = build(src)
+    d = docx.Document(out)
+    caps = [p.text for p in d.paragraphs if p.style.name == "Caption"]
+    assert caps == ["Figure 1. ONT: Top genera.", "Figure 2. ONT: Top genera. Second part."]
+    p = next(p for p in d.paragraphs if p.text.startswith("Counts"))
+    assert [r.italic for r in p.runs if r.text == "4"] == [None]
+
+
+@pytest.mark.parametrize("front, body, message", [
+    ("title: Report {{nope}}\n", "# A\nText.\n", "title: unknown finding 'nope'"),
+    ("title: T\nauthors: [\"{{bad|x}}\"]\n", "# A\nText.\n", "authors: finding 'bad|x' failed"),
+    ("title: T\n", "# A\nText.\n\nTable: T\n| a | b |\n|---|---|\n| x | y |\na stray line\n", "does not start with '|'"),
+])
+def test_title_authors_and_tables_are_checked(tmp_path, front, body, message):
+    with pytest.raises(DraftError) as e:
+        build(make(tmp_path, body=body, front=front))
+    assert any(message in p for p in e.value.problems)
+
+
+def test_missing_image_and_existing_log(tmp_path):
+    src = make(tmp_path)
+    (tmp_path / "figures" / "12_cross_platform.png").unlink()
+    with pytest.raises(DraftError) as e:
+        build(src)
+    assert any("image not found: 12_cross_platform.png" in p for p in e.value.problems)
+    src = make(tmp_path)
+    (tmp_path / "report_round1_draft_log.md").write_text("old", encoding="utf-8")
+    with pytest.raises(DraftError):
+        build(src)
+    assert not (tmp_path / "report_round1.docx").exists()
