@@ -3,10 +3,39 @@
   filter = list(min_reads_taxon = 10, min_lib_reads = 70, remove_genera = character(0),
                 decontam = list(method = "auto", threshold = 0.1, levels = "genus", libraries = "groups")),
   enrichment_fold = 5, top_n = 10, high_load = 0.1, fold_change = 2, seed = 1,
-  out_dir = "results/contamscope", verify = list())
+  out_dir = "results/contamscope", verify = list(),
+  labels = list(sample = "sample", samples = "samples", control = "control", controls = "controls"),
+  palette = list(), group_colours = list())
 
 .COMPARISON_KEYS <- c("id", "column", "levels", "subset_group", "matched_normal")
 .DECONTAM_METHODS <- c("auto", "prevalence", "combined", "precomputed", "none")
+
+.LABEL_KEYS <- c("sample", "samples", "control", "controls")
+
+.is_colour <- function(x) is.character(x) && length(x) == 1 && grepl("^#[0-9A-Fa-f]{6}$", x)
+
+# Figure settings: labels (the words used for samples and controls), pinned taxon colours, group colours
+.check_figure_cfg <- function(cfg) {
+  bad <- setdiff(names(cfg$labels), .LABEL_KEYS)
+  if (length(bad)) stop("cs_config: unknown labels key(s) ", paste0("'", bad, "'", collapse = ", "),
+                        " (allowed: ", paste(.LABEL_KEYS, collapse = ", "), ")")
+  for (k in .LABEL_KEYS) {
+    v <- cfg$labels[[k]]
+    if (!is.character(v) || length(v) != 1 || is.na(v) || !nzchar(v)) stop("cs_config: labels$", k, " must be one non-empty text")
+  }
+  for (nm in c("palette", "group_colours")) {
+    x <- cfg[[nm]]
+    if (!length(x)) next
+    if (is.null(names(x)) || any(!nzchar(names(x))))
+      stop("cs_config: ", nm, " must map names to colours, e.g. {Streptococcus: \"#1F77B4\"}")
+    badc <- names(x)[!vapply(x, .is_colour, logical(1))]
+    if (length(badc)) stop("cs_config: ", nm, " colour(s) not in #RRGGBB form for ", paste(badc, collapse = ", "),
+                           " (quote them in YAML: \"#1F77B4\")")
+  }
+  badg <- setdiff(names(cfg$group_colours), cfg$groups)
+  if (length(badg)) stop("cs_config: group_colours name(s) not in groups: ", paste(badg, collapse = ", "))
+  invisible(cfg)
+}
 
 cs_config <- function(path) {
   if (!file.exists(path)) stop("cs_config: config file not found: ", path)
@@ -26,6 +55,7 @@ cs_config <- function(path) {
                           " (allowed: ", paste(.COMPARISON_KEYS, collapse = ", "), ")")
   }
   if (length(cfg$groups) < 2) stop("cs_config: at least two groups are needed")
+  .check_figure_cfg(cfg)
   ids <- vapply(cfg$classifications, function(x) as.character(x$id %||% ""), "")
   if (any(!nzchar(ids))) stop("cs_config: every classification needs an 'id'")
   if (anyDuplicated(ids)) stop("cs_config: duplicated classification id(s): ", paste(unique(ids[duplicated(ids)]), collapse = ", "))

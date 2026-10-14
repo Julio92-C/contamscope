@@ -96,3 +96,27 @@ test_that("each comparisons entry must be a list with id, column and levels", {
   x <- base_cfg(); x$comparisons <- list("a", "b")
   expect_error(cs_config(write_cfg(x)), "each entry under comparisons must be a list with id, column and levels")
 })
+
+test_that("cs_config fills figure defaults and merges partial labels", {
+  cfg <- cs_config(write_cfg(base_cfg()))
+  expect_equal(cfg$labels, list(sample = "sample", samples = "samples", control = "control", controls = "controls"))
+  expect_equal(length(cfg$palette), 0)
+  expect_equal(length(cfg$group_colours), 0)
+  x <- base_cfg(); x$labels <- list(sample = "BAL")
+  cfg2 <- cs_config(write_cfg(x))
+  expect_equal(cfg2$labels$sample, "BAL")
+  expect_equal(cfg2$labels$controls, "controls")
+})
+
+test_that("cs_config rejects bad figure settings", {
+  x <- base_cfg(); x$labels <- list(specimen = "BAL")
+  expect_error(cs_config(write_cfg(x)), "unknown labels key.*specimen")
+  x <- base_cfg(); x$palette <- list(Streptococcus = "blue")
+  expect_error(cs_config(write_cfg(x)), "#RRGGBB.*Streptococcus")
+  x <- base_cfg(); x$group_colours <- list(Z = "#112233")
+  expect_error(cs_config(write_cfg(x)), "group_colours.*Z")
+  x <- base_cfg(); x$labels <- list(sample = "")
+  expect_error(cs_config(write_cfg(x)), "labels\\$sample")
+  x <- base_cfg(); x$palette <- list(Streptococcus = "#1f77b4"); x$group_colours <- list(A = "#112233")
+  expect_no_error(cs_config(write_cfg(x)))
+})

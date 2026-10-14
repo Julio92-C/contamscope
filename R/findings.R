@@ -39,6 +39,15 @@ cs_findings <- function(project) {
   th <- project$decontam$thresholds
   for (i in seq_len(NROW(th))) add(sprintf("decontam|%s|%s|%s|%s|flagged", th$classification[i], th$method[i], th$level[i], th$threshold[i]),
                                    th$flagged[i], "decontam_thresholds.csv", if (identical(th$level[i], "species")) "species" else "genera", th$classification[i])
+  # run settings, so the report text can quote them as tokens too (source "config": inputs, not results)
+  cfg <- project$config
+  for (k in c("top_n", "enrichment_fold", "high_load", "fold_change")) if (!is.null(cfg[[k]])) add(sprintf("config|%s", k), cfg[[k]], "config", "setting")
+  for (k in c("min_reads_taxon", "min_lib_reads")) if (!is.null(cfg$filter[[k]])) add(sprintf("config|%s", k), cfg$filter[[k]], "config", "setting")
+  for (id in names(project$filtered)) {
+    add(sprintf("config|decontam|%s|method", id), project$filtered[[id]]$method, "config", "setting", id)
+    thr <- .decontam_cfg(cfg, id)$threshold
+    if (!is.null(thr)) add(sprintf("config|decontam|%s|threshold", id), thr, "config", "setting", id)
+  }
   out
 }
 
