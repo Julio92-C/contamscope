@@ -34,39 +34,31 @@ re-checked across classifications, patients and batches before it is written.
 ## 🗺️ How it works
 
 ```mermaid
-flowchart TD
-    subgraph IN["Inputs"]
-        A1["16S amplicon<br/>nf-core/ampliseq · EPI2ME wf-16s<br/>BIOM · generic TSV"]
-        A2["Shotgun<br/>Kraken2 / Bracken · taxprofiler (taxpasta)<br/>MetaPhlAn"]
-        A3["Sample sheet<br/>groups · controls · patient · batch · DNA concentration"]
-        A4["contamscope.yml<br/>one per project"]
+flowchart LR
+    S["🤖 Claude skill<br/>runs the steps,<br/>asks before choices"]
+
+    subgraph IN["📥 Inputs"]
+        direction TB
+        A1["16S amplicon · shotgun<br/>classifier outputs"]
+        A2["sample sheet<br/>+ contamscope.yml"]
     end
 
-    subgraph ENGINE["Engine (R): cs_run"]
-        B1["cs_read: adapters → one table format"]
-        B2["cs_check: sample sheet and outputs"]
-        B3["cs_filter: non-bacterial, host, read minimum, removed genera"]
-        B4["cs_decontam: prevalence or combined with DNA concentration"]
-        B5["cs_summary: groups, top genera, beneath the dominant, core, intersections"]
-        B6["cs_robust: findings across classifiers, references, platforms"]
-        B7["cs_confound: per patient, per batch, variance explained"]
+    subgraph ENGINE["⚙️ Engine (R) · cs_run"]
+        direction TB
+        B1["read · check · filter"] --> B2["decontam · summary"] --> B3["robustness · patient<br/>and batch checks"]
     end
 
-    V["verify.py: independent recomputation<br/>→ findings.json (verified)"]
-
-    subgraph REPORT["Report"]
-        C1["cs_figures: 13 figures + plotted data<br/>(own check)"]
-        C2["cs_draft_source → draft_source.md<br/>numbers as finding tokens"]
-        C3["contamscope-draft → report_round1.docx"]
-        C4["contamscope-round: tracked changes<br/>on the edited report → _round2, _round3 …"]
+    subgraph CHECK["✅ Verification"]
+        direction TB
+        V1["independent<br/>recomputation"] --> V2["findings.json"]
     end
 
-    S["🤖 Claude skill (skill/SKILL.md)<br/>runs the steps, asks before choices,<br/>reads controls and findings safely"]
+    subgraph REPORT["📝 Report"]
+        direction TB
+        C1["13 figures"] --> C2["draft → .docx"] --> C3["tracked-change<br/>rounds"]
+    end
 
-    A1 & A2 --> B1
-    A3 & A4 --> B1
-    B1 --> B2 --> B3 --> B4 --> B5 --> B6 --> B7 --> V
-    V --> C1 --> C2 --> C3 --> C4
+    IN --> ENGINE --> CHECK --> REPORT
     S -. guides .-> ENGINE
     S -. guides .-> REPORT
 ```
