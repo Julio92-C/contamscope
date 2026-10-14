@@ -6,3 +6,5 @@ results/
 .Rproj.user/
 __pycache__/
 !tests/testthat/**
+inst/report/.venv/
+.pytest_cache/
