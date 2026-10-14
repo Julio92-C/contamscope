@@ -38,6 +38,12 @@ classifier on a platform). A figure whose condition fails is listed in `figures.
 
 Design: `docs/specs/2026-10-07-contamscope-design.md`.
 
+## Report draft
+
+`cs_draft_source(project, dir)` writes the report skeleton (`draft_source.md`): every number a token naming a
+finding, figures placed, «…» where text is to be written. `contamscope-draft` builds `report_round1.docx` from it;
+see `inst/report/README.md`.
+
 ## Report rounds
 
 Tracked-change rounds on a report you have already edited: see `inst/report/README.md`

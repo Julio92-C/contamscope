@@ -53,3 +53,8 @@ labels:                               # the words used in every figure title, ax
   controls: controls                  # e.g. negative controls
 palette: {}                           # pinned taxon colours, quoted: {Streptococcus: "#1F77B4"}
 group_colours: {}                     # e.g. {Normal: "#4DAF4A", Cancer: "#E41A1C"}
+
+# report draft (cs_draft_source) — optional
+report:
+  title: null                         # default "Taxonomy and contaminant assessment: <project>"
+  authors: []                         # e.g. [A. Author, B. Author]

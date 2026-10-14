@@ -1,5 +1,29 @@
 # contamscope report tools
 
+## First draft
+
+The first report is written as a text source, reviewed there, and built once into `report_round1.docx`.
+After that, only the rounds tool changes the report.
+
+```
+# in R, after cs_run and cs_figures
+cs_draft_source(project, project$out_dir)      # writes draft_source.md (never over an edited one)
+
+# edit draft_source.md, then
+uv run --project inst/report contamscope-draft path/draft_source.md            # or --check first
+```
+
+In the source, every number is a token naming a finding in `findings.json`: `{{id}}` or `{{id:.1f}}` (a Python
+format spec). `![05 ONT]` places figure 05 of platform ONT (`![12]` a project figure); `Table: caption` followed
+by a pipe table adds a numbered table; `[red]` or an opening `*Biological interpretation*` makes a paragraph red;
+`<!-- -->` comments are dropped; «…» marks text still to write.
+
+The build stops (nothing written) on an unknown finding, a finding that failed the independent check, a figure
+not drawn, a bad format or an unbalanced `{{`. It warns, per section, about findings the check did not cover,
+numbers typed by hand, «…» left, and headings with no description under them. It writes
+`report_round1.docx` (Calibri 11, British English, numbered figure and table captions, genus and species values
+in italics) and `report_round1_draft_log.md` listing every finding used; an existing docx is never overwritten.
+
 ## Tracked-change rounds
 
 Once you have edited a report it is never regenerated. Each later change is a tracked change under your name,

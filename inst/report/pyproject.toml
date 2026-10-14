@@ -1,15 +1,16 @@
 [project]
 name = "contamscope-report"
 version = "0.1.0"
-description = "Tracked-change rounds (and later the first draft) for contamscope reports"
+description = "First draft and tracked-change rounds for contamscope reports"
 requires-python = ">=3.10"
-dependencies = ["lxml>=5", "PyYAML>=6"]
+dependencies = ["lxml>=5", "PyYAML>=6", "python-docx>=1.1"]
 
 [project.scripts]
 contamscope-round = "contamscope_report.cli:main"
+contamscope-draft = "contamscope_report.draft:main"
 
 [dependency-groups]
-dev = ["pytest>=8", "python-docx>=1.1"]
+dev = ["pytest>=8"]
 
 [build-system]
 requires = ["hatchling"]
