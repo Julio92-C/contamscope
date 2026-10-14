@@ -34,8 +34,15 @@ cs_findings <- function(project) {
     }
   }
   pp <- project$confound$per_patient
-  for (i in seq_len(NROW(pp))) add(sprintf("per_patient|%s|%s", pp$statement[i], pp$classification[i]),
-                                   pp$holds_per_patient[i], "per_patient.csv", "holds per patient", pp$classification[i], pp$group[i])
+  for (i in seq_len(NROW(pp))) {
+    key <- sprintf("per_patient|%s|%s", pp$statement[i], pp$classification[i])
+    add(key, pp$holds_per_patient[i], "per_patient.csv", "holds per patient", pp$classification[i], pp$group[i])
+    # the patient and batch columns a written finding quotes (shares 0-1); text values only when present
+    for (k in c("top_patient_share", "top_batch_signal_share", "top_batch_library_share"))
+      if (!is.null(pp[[k]]) && !is.na(pp[[k]][i])) add(paste0(key, "|", k), round(pp[[k]][i], 4), "per_patient.csv", "share", pp$classification[i], pp$group[i])
+    for (k in c("top_patient", "top_batch"))
+      if (!is.null(pp[[k]]) && !is.na(pp[[k]][i])) add(paste0(key, "|", k), as.character(pp[[k]][i]), "per_patient.csv", k, pp$classification[i], pp$group[i])
+  }
   th <- project$decontam$thresholds
   for (i in seq_len(NROW(th))) add(sprintf("decontam|%s|%s|%s|%s|flagged", th$classification[i], th$method[i], th$level[i], th$threshold[i]),
                                    th$flagged[i], "decontam_thresholds.csv", if (identical(th$level[i], "species")) "species" else "genera", th$classification[i])

@@ -122,7 +122,7 @@ def test_errors_write_nothing(tmp_path, snippet, message):
 
 
 def test_warnings(tmp_path):
-    body = "# A\n\n![01 ONT]\n\n# B\nWe saw 12 genera and 3.5% in V3/V4 and 16S, see Figure 2. «…» and «…».\n"
+    body = "# A\n\n![01 ONT]\n\n# B\nWe saw 12 genera and 3.5% in V3/V4 and 16S, see Figure 2 and figure 3. «…» and «…».\n"
     draft, out = build(make(tmp_path, body=body), check_only=True)
     assert out is None and not (tmp_path / "report_round1.docx").exists()
     w = "\n".join(draft.warnings)

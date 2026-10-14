@@ -1,6 +1,6 @@
 ---
 name: contamscope
-description: Use when exploring taxonomy or assessing contaminants in low-biomass microbiome data (16S amplicon or shotgun) with negative controls, when setting up or running the contamscope R package, when writing findings from its outputs (robust_grid.csv, per_patient.csv, decontam_classes.csv, findings.json), or when editing a taxonomy/contaminant report the user has already edited.
+description: Use when exploring taxonomy or assessing contaminants in low-biomass microbiome data (16S amplicon or shotgun) with negative controls, when setting up or running the contamscope R package, when writing findings from its outputs (robust_grid.csv, per_patient.csv, decontam_classes.csv, findings.json), when drafting the report, or when editing a taxonomy/contaminant report the user has already edited.
 ---
 
 # contamscope
@@ -45,16 +45,27 @@ Two platforms disagreeing on the same specimens points to contamination first. R
 ## 4. Writing style
 Description directly under each heading; italic taxon names; British English unless told otherwise; paragraphs headed *Biological interpretation* in red and labelled exploratory; decisions left open as «…».
 
-## 5. Editing a report the user has edited
-- Never regenerate it from the script; edit the user's latest file only.
-- Write a **new versioned file** (`…_round2.docx`); never overwrite theirs.
-- Every insertion/deletion/format change is a tracked change with **author = the user's name** (ask once if unknown) — never "Claude".
-- The edit is exactly the requested content; offer any further paragraph (e.g. an interpretation) in your reply for the user to accept.
-- Check: rejecting all changes gives back the previous version's text.
-REQUIRED SUB-SKILL: the docx skill for the XML editing; manuscript-review for the final pass.
+## 5. The first draft — use the package's tools, do not build your own
+Never write a docx builder or type numbers into a report. The tools exist and check every number:
+1. `cs_figures(project)` (if `figures/figures.csv` is missing), then `cs_draft_source(project, project$out_dir)` → `draft_source.md`.
+2. Write the text **in `draft_source.md`**: fill each «…»; every number is a token `{{finding-id}}` or `{{id:.1f}}` naming a row of `findings.json` (settings are `config|…`; §2's patient and batch columns are `per_patient|<statement>|<classification>|top_patient_share` and so on); figures are `![05 ONT]`; red paragraphs start `*Biological interpretation.*`. Apply §2 to each finding.
+3. `uv run --project <repo>/inst/report contamscope-draft draft_source.md --check` until it reports no errors; read every warning (typed number → make it a token).
+4. Build without `--check` → `report_round1.docx` + `_draft_log.md`. Report: the path, findings used, warnings left.
+Decisions the user has not taken stay «…»; list them in your reply.
+
+## 6. Editing a report the user has edited
+Never regenerate it, never edit its XML by hand: write the changes as a YAML edits file and run the rounds tool.
+```
+author: <the user's full name>        # ask once if unknown; never "Claude"
+edits:
+  - replace: {in: "<unique snippet of the paragraph>", old: "<text>", new: "<text>"}
+  - paragraph_after: {anchor: "<snippet>", text: "<new paragraph>", colour: red}
+```
+`uv run --project <repo>/inst/report contamscope-round <latest>.docx edits.yml` writes the next `_roundN.docx` and its log; operations, matching rules and checks are in `inst/report/README.md`. Exit 0 = every check passed (reject-all gives the previous text, all revisions yours, Word opens it); otherwise fix the edits file and rerun — do not patch the output. The edit is exactly the requested content; offer anything further in your reply. Final pass: manuscript-review.
 
 ## Red flags — stop
 - "Robust in all 8 classifications" with no per-patient or batch column quoted.
 - "Probably a contaminant" from a share or a class label.
 - Choosing a principal reference or threshold yourself "to save time" and calling it provisional.
 - An edited .docx about to be regenerated, overwritten, or signed "Claude".
+- A python-docx or XML script of your own for a contamscope report, or a number typed into report text.

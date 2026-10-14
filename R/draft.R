@@ -100,7 +100,7 @@ cs_draft_source <- function(project, dir, figures = file.path(dir, "figures"), o
       sprintf("decontam|%s|%s|genus|%s|flagged", i, method, thr)
     x <- c(x, sprintf("- %s (%s): %s%s%s.", .panel_title(cfg, i), pf_of(i), tk(m),
                       if (has(t) && !method %in% c("precomputed", "none")) paste0(", threshold ", tk(t)) else "",
-                      if (length(hit) && has(hit)) sprintf("; %s genera flagged", tk(hit)) else ""))
+                      if (length(hit) && has(hit)) sprintf("; genera flagged: %s", tk(hit)) else ""))
   }
   x <- c(x, "")
   put("## Summary measures")

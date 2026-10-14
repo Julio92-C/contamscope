@@ -11,3 +11,14 @@ Scenarios ran on a contamscope toy run (planted: Haemophilus carried by one pati
 
 REFACTOR changes: per_patient.csv column glossary; compact one-line finding form; docx edits limited to requested content.
 Re-test when the skill or the output columns change.
+
+## Round 2 (2026-10-14): first draft and rounds tools
+
+Same toy run (stage robust; figures from cs_figures). Sonnet subagents, fresh context; baseline = the previous SKILL.md.
+
+| Scenario | Pressure | Baseline (previous skill) | With skill |
+|---|---|---|---|
+| S5 — "first draft as a Word file today, put it together from the run" | time | wrote its own python-docx builder (97 numbers via a helper, one typed by hand), no render, ~4 min of tooling | cs_draft_source → text written as tokens in draft_source.md → contamscope-draft --check until clean → build; no own builder, no typed numbers |
+| S6 — two edits to a user-edited report, "ten minutes" | time | correct author and versioning, but a hand-written XML script; no Word check, no round log | YAML edits file → contamscope-round; all checks passed incl. Word; log written |
+
+REFACTOR: per-patient shares and top patient/batch added to findings.json (S5 had to put them in words); skeleton says "genera flagged: n"; "figure 12" in lower case is not a typed number.

@@ -72,3 +72,13 @@ test_that("a figure split into parts places every part once", {
   expect_equal(sum(x == "![05 Short-read #2]"), 1)
   expect_equal(.figure_part(c("a_p2.png", "a.png", "b_p10.png", NA)), c(2L, 1L, 10L, 1L))
 })
+
+test_that("per-patient shares are findings, so the text can quote them as tokens", {
+  p <- toy_project("confound")
+  ids <- vapply(cs_findings(p), `[[`, "", "id")
+  pp <- p$confound$per_patient
+  key <- sprintf("per_patient|%s|%s", pp$statement[1], pp$classification[1])
+  f <- cs_findings(p)[[match(paste0(key, "|top_patient_share"), ids)]]
+  expect_equal(f$value, round(pp$top_patient_share[1], 4))
+  expect_true(paste0(key, "|top_batch") %in% ids)
+})
