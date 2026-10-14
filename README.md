@@ -37,3 +37,8 @@ figure for the project; needs two platforms and `cs_robust`) and 13 reference sh
 classifier on a platform). A figure whose condition fails is listed in `figures.csv` as skipped with the reason.
 
 Design: `docs/specs/2026-10-07-contamscope-design.md`.
+
+## Report rounds
+
+Tracked-change rounds on a report you have already edited: see `inst/report/README.md`
+(`uv run --project inst/report contamscope-round <input.docx> <edits.yml>`).

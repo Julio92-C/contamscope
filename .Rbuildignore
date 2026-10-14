@@ -5,3 +5,6 @@
 ^README\.md$
 ^\.gitignore$
 ^\.superpowers$
+^inst/report/\.venv$
+^inst/report/\.pytest_cache$
+__pycache__
