@@ -19,7 +19,7 @@ FORMAT_SPEC = re.compile(r"^[<>=^]?[+\- ]?#?0?\d*[,_]?(\.\d+)?[bcdeEfFgGnosxX%]?
 FIGURE_LINE = re.compile(r"^!\[(\d+)(?:\s+(.+?))?(?:\s+#(\d+))?\]$")
 PART = re.compile(r"_p(\d+)\.png$")
 TYPED_NUMBER = re.compile(r"(?<![\w.,])\d+(?:[.,]\d+)*(?![\w])")
-NUMBERED_REF = re.compile(r"\b(?:Figures?|Tables?)\s+\d+")
+NUMBERED_REF = re.compile(r"\b(?:Figures?|Tables?)\s+[A-Z]?\d+", re.I)
 ITALIC_UNITS = {"genus", "species"}
 RED_MARKER = "[red]"
 RED_OPENING = "*Biological interpretation"
