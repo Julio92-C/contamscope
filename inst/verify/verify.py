@@ -43,6 +43,20 @@ def load(stem):
     return c, lin.reindex(c.index)
 
 
+def reads_where(c, keep, cols):
+    return reads(c[keep], cols)
+
+
+def nonbacterial(c, lin, a, tissue, shotgun):
+    """Reads that are not Bacteria/Archaea; split into unclassified, host and other for shotgun tables."""
+    allr = reads(c, tissue) - reads(a[0], tissue)
+    if not shotgun:
+        return {"non-bacterial / unassigned": allr}
+    un = reads_where(c, lin["domain"].isin(["unassigned"]), tissue)
+    host = reads_where(c, ~lin["domain"].isin(["Bacteria", "Archaea", "unassigned"]) & lin["phylum"].isin(["Chordata"]), tissue)
+    return {"unclassified": un, "host": host, "other non-bacterial": allr - un - host}
+
+
 def stages(c, lin, removed):
     """The filter stages: prokaryotes, taxon read minimum, removed genera, decontam removals."""
     keep = lin["domain"].isin(["Bacteria", "Archaea"])
@@ -65,16 +79,17 @@ for cid, method in P["methods"].items():
     tissue = [x for x in raw.columns if x in GROUP]
     removed = [x for x in (std / f"{cid}_removed.txt").read_text(encoding="utf-8").splitlines() if x]
     total = reads(raw, tissue)
+    shotgun = bool(P.get("shotgun", {}).get(cid, False))
     if method == "precomputed":
         dec = load(f"{cid}_dec")
         a, b, _, filt = stages(*dec, [])
         removed_reads = {"decontam (precomputed)": total - reads(dec[0], tissue),
-                         "non-bacterial / unassigned": reads(dec[0], tissue) - reads(a[0], tissue),
+                         **nonbacterial(dec[0], dec[1], a, tissue, shotgun),
                          "taxon below read minimum": reads(a[0], tissue) - reads(b[0], tissue),
                          "removed genera": reads(b[0], tissue) - reads(filt[0], tissue)}
     else:
         a, b, g2, filt = stages(raw, raw_lin, removed)
-        removed_reads = {"non-bacterial / unassigned": total - reads(a[0], tissue),
+        removed_reads = {**nonbacterial(raw, raw_lin, a, tissue, shotgun),
                          "taxon below read minimum": reads(a[0], tissue) - reads(b[0], tissue),
                          "removed genera": reads(b[0], tissue) - reads(g2[0], tissue),
                          "decontam": reads(g2[0], tissue) - reads(filt[0], tissue)}

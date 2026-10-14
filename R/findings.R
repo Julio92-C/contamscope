@@ -106,7 +106,8 @@ cs_write <- function(project, dir) {
   jsonlite::write_json(list(groups = I(as.character(unlist(cfg$groups))), min_reads_taxon = f$min_reads_taxon,
     min_lib_reads = f$min_lib_reads, remove_genera = I(as.character(unlist(f$remove_genera))), high_load = cfg$high_load,
     top_n = cfg$top_n, enrichment_fold = cfg$enrichment_fold, fold_change = cfg$fold_change, seed = cfg$seed,
-    methods = lapply(project$filtered, `[[`, "method"), decontam = dec),
+    methods = lapply(project$filtered, `[[`, "method"), decontam = dec,
+    shotgun = lapply(project$filtered, function(fo) isTRUE(attr(fo$raw_all, "shotgun")))),
     file.path(st, "params.json"), auto_unbox = TRUE, pretty = TRUE, null = "null", na = "null")
   jsonlite::write_json(cs_findings(project), file.path(dir, "findings.json"), auto_unbox = TRUE, pretty = TRUE,
                        digits = NA, na = "null")

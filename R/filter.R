@@ -76,7 +76,7 @@ cs_decontam_flags <- function(mat, is_control, conc = NULL, method = c("prevalen
     if (is.null(dec)) stop(id, ": decontam method 'precomputed' needs a decontaminated table (adapter option decontaminated: true)", call. = FALSE)
     a <- prok(dec); b <- min_taxon(a); filt <- rm_genera(b)
     steps <- c(`decontam (precomputed)` = .tissue_reads(tab, tissue) - .tissue_reads(dec, tissue),
-               `non-bacterial / unassigned` = .tissue_reads(dec, tissue) - .tissue_reads(a, tissue),
+               .nonbacterial_steps(dec, a, tissue, isTRUE(attr(tab, "shotgun"))),
                `taxon below read minimum` = .tissue_reads(a, tissue) - .tissue_reads(b, tissue),
                `removed genera` = .tissue_reads(b, tissue) - .tissue_reads(filt, tissue))
   } else {
@@ -90,7 +90,7 @@ cs_decontam_flags <- function(mat, is_control, conc = NULL, method = c("prevalen
       filt <- cs_rows(c2, !(c2$lineage$genus %in% gflag | c2$lineage$species %in% sflag))
       removed <- c(gflag, sflag)
     }
-    steps <- c(`non-bacterial / unassigned` = .tissue_reads(tab, tissue) - .tissue_reads(a, tissue),
+    steps <- c(.nonbacterial_steps(tab, a, tissue, isTRUE(attr(tab, "shotgun"))),
                `taxon below read minimum` = .tissue_reads(a, tissue) - .tissue_reads(b, tissue),
                `removed genera` = .tissue_reads(b, tissue) - .tissue_reads(c2, tissue),
                decontam = .tissue_reads(c2, tissue) - .tissue_reads(filt, tissue))
@@ -107,6 +107,17 @@ cs_decontam_flags <- function(mat, is_control, conc = NULL, method = c("prevalen
                           stringsAsFactors = FALSE),
        flags = flags, removed = removed, decontam_input = inp, tissue = tissue, controls = ctrl,
        analysis_libs = analysis_libs)
+}
+
+# Reads that are not Bacteria/Archaea: one step for amplicon tables; for shotgun tables split into
+# unclassified (no domain), host (phylum Chordata) and other non-bacterial
+.nonbacterial_steps <- function(t, prok, tissue, shotgun) {
+  all <- .tissue_reads(t, tissue) - .tissue_reads(prok, tissue)
+  if (!shotgun) return(c(`non-bacterial / unassigned` = all))
+  li <- t$lineage
+  un <- .tissue_reads(cs_rows(t, li$domain %in% "unassigned"), tissue)
+  host <- .tissue_reads(cs_rows(t, !li$domain %in% c("Bacteria", "Archaea", "unassigned") & li$phylum %in% "Chordata"), tissue)
+  c(unclassified = un, host = host, `other non-bacterial` = all - un - host)
 }
 
 cs_filter <- function(project) {

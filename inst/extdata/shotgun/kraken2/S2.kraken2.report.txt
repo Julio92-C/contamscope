@@ -1,0 +1,13 @@
+  5.00	5	5	0	0	U	0	unclassified
+ 95.00	95	0	0	0	R	1	root
+ 95.00	95	0	0	0	D	2	  Bacteria
+ 60.00	60	0	0	0	P	1224	    Pseudomonadota
+ 60.00	60	0	0	0	C	1236	      Gammaproteobacteria
+ 60.00	60	0	0	0	O	91347	        Enterobacterales
+ 60.00	60	0	0	0	F	543	          Enterobacteriaceae
+ 60.00	60	60	0	0	G	561	            Escherichia
+ 35.00	35	0	0	0	P	1239	    Bacillota
+ 35.00	35	0	0	0	C	91061	      Bacilli
+ 35.00	35	0	0	0	O	186826	        Lactobacillales
+ 35.00	35	0	0	0	F	1300	          Streptococcaceae
+ 35.00	35	35	0	0	G	1301	            Streptococcus

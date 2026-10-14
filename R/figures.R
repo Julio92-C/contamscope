@@ -45,7 +45,7 @@
   })
   d <- do.call(rbind, parts)
   full <- paste0(pf, ": ", title)
-  if (is.null(d)) return(.fig_row(sp, full, "skipped", paste("no data for", pf), pf))
+  if (is.null(d)) return(.fig_row(sp, full, "skipped", paste(sp$empty_reason %||% "no data for", pf), pf))
   rownames(d) <- NULL
   n <- if (single) 1 else length(ids)
   sz <- .fig_size(n) * c(1, sp$height %||% 1)

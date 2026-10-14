@@ -63,6 +63,8 @@ cs_read <- function(config) {
     if (!is.null(dec)) attr(tab, "decontaminated") <- .align_samples(dec, samples, x$id)
     for (k in c("id", "platform", "classifier", "reference")) attr(tab, k) <- x[[k]]
     notes <- c(notes, attr(tab, "notes"))
+    if (identical(attr(tab, "units"), "relative"))
+      notes <- c(notes, sprintf("%s: relative abundances, scaled to parts per million; the read thresholds apply to parts per million and rarefaction is skipped", x$id))
     tables[[x$id]] <- tab
   }
   if (!length(tables)) stop("cs_read: no classification output was found")
