@@ -40,8 +40,9 @@ cs_draft_source <- function(project, dir, figures = file.path(dir, "figures"), o
       if (!has(sprintf("%s|%s|libraries", id, g))) next
       top <- if (has(sprintf("%s|%s|top_genus", id, g)))
         sprintf("; top genus %s (%s%%)", tk(sprintf("%s|%s|top_genus", id, g)), tk(sprintf("%s|%s|top_genus_pct", id, g), ".1f")) else ""
-      x <<- c(x, sprintf("- %s: libraries %s, median %s reads, %s genera%s.", g, tk(sprintf("%s|%s|libraries", id, g)),
-                         tk(sprintf("%s|%s|median_reads", id, g)), tk(sprintf("%s|%s|genera", id, g)), top))
+      unit <- if (identical(attr(project$filtered[[id]]$raw_all, "units"), "relative")) "parts per million" else "reads"
+      x <<- c(x, sprintf("- %s: libraries %s, median %s %s, %s genera%s.", g, tk(sprintf("%s|%s|libraries", id, g)),
+                         tk(sprintf("%s|%s|median_reads", id, g)), unit, tk(sprintf("%s|%s|genera", id, g)), top))
     }
     x <<- c(x, "")
   }

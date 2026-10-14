@@ -10,7 +10,8 @@ cs_findings <- function(project) {
       r <- smi$groups[i, ]; g <- r$group
       add(sprintf("%s|%s|libraries", id, g), r$libraries, "groups.csv", "libraries", id, g)
       add(sprintf("%s|%s|genera", id, g), r$genera, "groups.csv", "genera", id, g)
-      add(sprintf("%s|%s|median_reads", id, g), r$median_reads, "groups.csv", "reads", id, g)
+      add(sprintf("%s|%s|median_reads", id, g), r$median_reads, "groups.csv",
+          if (identical(attr(project$filtered[[id]]$raw_all, "units"), "relative")) "parts per million" else "reads", id, g)
       tp <- smi$top[smi$top$group == g & smi$top$rank == 1, ]
       if (nrow(tp)) {
         add(sprintf("%s|%s|top_genus", id, g), tp$genus, "top_genera.csv", "genus", id, g)

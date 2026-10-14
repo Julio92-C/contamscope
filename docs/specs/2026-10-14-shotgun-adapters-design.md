@@ -14,12 +14,17 @@ Main spec §7. Shotgun profiler outputs enter as ordinary classifications; every
 Options:
 - `kraken2`: `path` (folder or glob, default pattern `*report*`), `sample_regex` (R regex whose first group is the
   library code; default: the file name up to the first dot).
-- `taxpasta`: `path` (the table).
+- `taxpasta`: `path` (the table), `profiler` (required: kraken2, bracken, krakenuniq, centrifuge or kaiju, whose rows
+  are direct counts and add up; or metaphlan or motus, whose rows are cumulative per rank, so only species rows are
+  kept and each library is scaled to parts per million of its species), `sample_regex` (optional, on the columns).
 - `metaphlan`: `path` (merged table, or folder + `pattern`, default `*profile*`), `sample_regex` as for kraken2.
 
 MetaPhlAn rows: only species rows (`s__`, not `t__`) are kept, so ranks are not counted twice; the `UNCLASSIFIED`
 row becomes unassigned reads. Kraken2 and taxpasta keep every taxon with reads assigned to it directly; the
-unclassified row becomes unassigned reads.
+unclassified row becomes unassigned reads. Viruses (an "acellular root" in the 2025 NCBI taxonomy, rank R1 in Kraken2
+reports) take their top-level name as domain. Bracken `-w` reports have no unclassified row; a run note says so,
+because their shares are of the reads Bracken kept. Adapter notes (this one, rows read as unclassified, profiles
+without read statistics) go to the run log. MetaPhlAn 3 and 4 file formats are read.
 
 ## 2. Relative abundance
 
@@ -36,7 +41,8 @@ per million (1% = 10,000) so the engine can run, and the table is marked `units 
 For shotgun tables (every adapter above marks its table `shotgun = TRUE`) the first filter step
 `non-bacterial / unassigned` is split into three steps:
 - `unclassified`: reads with no domain;
-- `host`: reads in phylum Chordata;
+- `host`: reads in phylum Chordata (host reads assigned only above phylum, e.g. to Metazoa, count as other
+  non-bacterial);
 - `other non-bacterial`: everything else that is not Bacteria or Archaea (viruses, fungi, other eukaryotes).
 
 Amplicon tables keep the single step, so existing results do not change. The independent verification and

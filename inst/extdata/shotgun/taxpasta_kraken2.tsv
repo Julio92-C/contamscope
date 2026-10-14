@@ -5,4 +5,4 @@ taxonomy_id	name	rank	lineage	rank_lineage	S1	S2	C1
 1301	Streptococcus	genus	cellular organisms;Bacteria;Bacillota;Bacilli;Lactobacillales;Streptococcaceae;Streptococcus	cellular root;domain;phylum;class;order;family;genus	0	35	0
 1302	Streptococcus gordonii	species	cellular organisms;Bacteria;Bacillota;Bacilli;Lactobacillales;Streptococcaceae;Streptococcus;Streptococcus gordonii	cellular root;domain;phylum;class;order;family;genus;species	0	0	80
 9606	Homo sapiens	species	cellular organisms;Eukaryota;Opisthokonta;Metazoa;Chordata;Mammalia;Primates;Hominidae;Homo;Homo sapiens	cellular root;domain;clade;kingdom;phylum;class;order;family;genus;species	5	0	0
-10239	Viruses	superkingdom	Viruses	superkingdom	5	0	0
+10239	Viruses	acellular root	Viruses	acellular root	5	0	0

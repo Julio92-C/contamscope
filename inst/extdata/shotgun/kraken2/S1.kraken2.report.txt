@@ -12,4 +12,4 @@
   5.00	5	0	P	7711	      Chordata
   5.00	5	0	G	9605	        Homo
   5.00	5	5	S	9606	          Homo sapiens
-  5.00	5	5	D	10239	  Viruses
+  5.00	5	5	R1	10239	  Viruses

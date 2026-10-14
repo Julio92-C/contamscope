@@ -2,7 +2,7 @@
   id = "01", name = "rarefaction", stage = 1,
   title = "Rarefaction of {sample} libraries",
   caption = "Expected number of genera against reads, one line per {sample} library in the analysis, coloured by group.",
-  empty_reason = "no data (or relative abundances only, which cannot be rarefied) for",
+  empty_reason = "no data to rarefy (no libraries, or relative abundances only) for",
   data = function(project, id) {
     fo <- project$filtered[[id]]; a <- fo$analysis_libs; s <- project$samples
     if (identical(attr(fo$raw_all, "units"), "relative")) return(data.frame())

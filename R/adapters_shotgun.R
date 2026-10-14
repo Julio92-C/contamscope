@@ -1,9 +1,10 @@
 # Shotgun profiler adapters (spec 2026-10-14-shotgun-adapters-design.md)
 
 # Marks a shotgun table; relative abundances are kept as parts per million
-.shotgun <- function(tab, units = "reads") {
+.shotgun <- function(tab, units = "reads", notes = character(0)) {
   attr(tab, "shotgun") <- TRUE
   attr(tab, "units") <- units
+  attr(tab, "adapter_notes") <- notes
   tab
 }
 
@@ -52,6 +53,9 @@ kraken2_report_lineage <- function(report) {
     keep <- seq_len(min(depth[i], length(stack_name)))
     stack_name <- c(stack_name[keep], name[i]); stack_rank <- c(stack_rank[keep], x$rank[i])
     for (k in seq_along(stack_rank)) if (stack_rank[k] %in% codes) out[i, stack_rank[k]] <- stack_name[k]
+    # 2025 NCBI taxonomy: Viruses is an "acellular root" (rank R1), not a D; use the top-level name
+    if (is.na(out[i, "D"]) && length(stack_name) >= 2 && stack_rank[1] == "R" && stack_name[2] != "cellular organisms")
+      out[i, "D"] <- stack_name[2]
   }
   out
 }
@@ -60,10 +64,12 @@ adapt_kraken2 <- function(x, cfg) {
   files <- .sample_files(x, cfg, "*report*")
   per <- lapply(files, function(f) {
     r <- .read_kreport(f)
+    r <- r[suppressWarnings(as.numeric(r$clade)) > 0, , drop = FALSE]     # --report-zero-counts rows
     li <- kraken2_report_lineage(r)
     keep <- r$direct > 0
-    list(n = stats::setNames(r$direct[keep], r$taxid[keep]), li = li[keep, , drop = FALSE])
+    list(n = stats::setNames(r$direct[keep], r$taxid[keep]), li = li[keep, , drop = FALSE], u = any(r$rank == "U"))
   })
+  noU <- names(per)[!vapply(per, `[[`, TRUE, "u")]
   ids <- unique(unlist(lapply(per, function(p) names(p$n))))
   m <- matrix(0, length(ids), length(per), dimnames = list(ids, names(per)))
   li <- matrix(NA_character_, length(ids), 7, dimnames = list(ids, NULL))
@@ -75,17 +81,34 @@ adapt_kraken2 <- function(x, cfg) {
     seen <- c(seen, new)
   }
   li <- as.data.frame(li, stringsAsFactors = FALSE); names(li) <- CS_RANKS
-  .shotgun(cs_collapse(cs_table(m, li)))
+  .shotgun(cs_collapse(cs_table(m, li)), notes = if (length(noU))
+    sprintf("no unclassified row in the report of %s (Bracken output?): shares there are of the reads Bracken kept",
+            paste(noU, collapse = ", ")))
 }
 
 # ---- nf-core/taxprofiler: taxpasta merged table ----------------------------------------------------------
 .TAXPASTA_META <- c("taxonomy_id", "name", "rank", "lineage", "rank_lineage", "id_lineage", "rank_id_lineage")
 
+# Profilers whose taxpasta rows are reads assigned directly to each taxon (they add up), and those whose
+# rows are cumulative abundances at every rank (only species rows are kept, as relative abundances)
+.TAXPASTA_DIRECT <- c("kraken2", "bracken", "krakenuniq", "centrifuge", "kaiju")
+.TAXPASTA_CUMULATIVE <- c("metaphlan", "motus")
+
 adapt_taxpasta <- function(x, cfg) {
+  prof <- tolower(x$profiler %||% "")
+  if (!prof %in% c(.TAXPASTA_DIRECT, .TAXPASTA_CUMULATIVE))
+    stop("taxpasta: set 'profiler:' to the profiler that made the table (one of ",
+         paste(c(.TAXPASTA_DIRECT, .TAXPASTA_CUMULATIVE), collapse = ", "), ")")
   df <- .read_tsv(cs_path(cfg, x$path), c("taxonomy_id", "lineage", "rank_lineage"), "taxpasta table", na = c("NA", ""))
   samples <- setdiff(names(df), .TAXPASTA_META)
-  map <- c(superkingdom = "domain", domain = "domain", phylum = "phylum", class = "class", order = "order",
-           family = "family", genus = "genus", species = "species")
+  notes <- character(0)
+  if (prof %in% .TAXPASTA_CUMULATIVE) {
+    if (!"rank" %in% names(df)) stop("taxpasta: a ", prof, " table needs the 'rank' column (taxpasta --add-rank)")
+    df <- df[df$rank %in% "species", , drop = FALSE]
+    notes <- sprintf("%s rows are cumulative per rank: species rows only, as relative abundances", prof)
+  }
+  map <- c(superkingdom = "domain", domain = "domain", `acellular root` = "domain", phylum = "phylum",
+           class = "class", order = "order", family = "family", genus = "genus", species = "species")
   li <- t(vapply(seq_len(nrow(df)), function(i) {
     nm <- strsplit(as.character(df$lineage[i] %||% ""), ";", fixed = TRUE)[[1]]
     rk <- strsplit(as.character(df$rank_lineage[i] %||% ""), ";", fixed = TRUE)[[1]]
@@ -96,9 +119,19 @@ adapt_taxpasta <- function(x, cfg) {
     }
     out
   }, character(7)))
+  nm_n <- lengths(strsplit(ifelse(is.na(df$lineage), "", df$lineage), ";", fixed = TRUE))
+  rk_n <- lengths(strsplit(ifelse(is.na(df$rank_lineage), "", df$rank_lineage), ";", fixed = TRUE))
+  if (any(nm_n != rk_n)) notes <- c(notes, sprintf("%d rows whose lineage and rank_lineage differ in length were read as unclassified", sum(nm_n != rk_n)))
   m <- as.matrix(df[, samples, drop = FALSE])
+  m[is.na(m)] <- 0
   rownames(m) <- as.character(df$taxonomy_id)
-  .shotgun(cs_collapse(cs_table(m, as.data.frame(li, stringsAsFactors = FALSE))))
+  if (!is.null(x$sample_regex)) colnames(m) <- .sample_codes(colnames(m), x$sample_regex, "taxpasta")
+  units <- "reads"
+  if (prof %in% .TAXPASTA_CUMULATIVE) {
+    m <- sweep(m, 2, pmax(colSums(m), .Machine$double.eps), "/") * 1e6       # parts per million of the species
+    units <- "relative"
+  }
+  .shotgun(cs_collapse(cs_table(m, as.data.frame(li, stringsAsFactors = FALSE))), units, notes)
 }
 
 # ---- MetaPhlAn ----------------------------------------------------------------------------------------------
@@ -139,7 +172,10 @@ adapt_metaphlan <- function(x, cfg) {
   if (dir.exists(p)) {
     files <- .sample_files(x, cfg, "*profile*")
     per <- lapply(files, .read_mpa)
-    reads <- all(vapply(per, function(d) "estimated_number_of_reads_from_the_clade" %in% names(d), TRUE))
+    has <- vapply(per, function(d) "estimated_number_of_reads_from_the_clade" %in% names(d), TRUE)
+    reads <- all(has)
+    notes <- if (any(has) && !reads) sprintf("profiles without read statistics (%s): every profile read as relative abundance",
+                                             paste(names(per)[!has], collapse = ", ")) else character(0)
     col <- if (reads) "estimated_number_of_reads_from_the_clade" else "relative_abundance"
     if (!all(vapply(per, function(d) col %in% names(d), TRUE))) stop("metaphlan: profiles lack '", col, "'")
     clades <- unique(unlist(lapply(per, function(d) d$clade_name[.mpa_keep(d$clade_name)])))
@@ -157,11 +193,11 @@ adapt_metaphlan <- function(x, cfg) {
     }
     d <- d[.mpa_keep(d$clade_name), , drop = FALSE]
     m <- as.matrix(d[, samples, drop = FALSE]); rownames(m) <- d$clade_name
-    reads <- FALSE
+    reads <- FALSE; notes <- character(0)
   }
   m[is.na(m)] <- 0
   if (!reads) m <- m * 1e4                                         # % -> parts per million
   li <- .mpa_lineage(rownames(m))
   li[toupper(rownames(m)) %in% c("UNCLASSIFIED", "UNKNOWN"), ] <- NA
-  .shotgun(cs_collapse(cs_table(m, li)), if (reads) "reads" else "relative")
+  .shotgun(cs_collapse(cs_table(m, li)), if (reads) "reads" else "relative", notes)
 }

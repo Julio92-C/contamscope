@@ -30,13 +30,13 @@ s1 = ([(10, 10, 10, "U", 0, 0, "unclassified"), (90, 90, 0, "R", 1, 0, "root"),
        (85, 85, 0, "R1", 131567, 1, "cellular organisms"), (80, 80, 0, "D", 2, 2, "Bacteria")]
       + shift(ECO, 3, 80) + [(80, 80, 30, "G", 561, 7, "Escherichia"), (50, 50, 50, "S", 562, 8, "Escherichia coli"),
                              (5, 5, 0, "D", 2759, 2, "Eukaryota"), (5, 5, 0, "P", 7711, 3, "Chordata"),
-                             (5, 5, 0, "G", 9605, 4, "Homo"), (5, 5, 5, "S", 9606, 5, "Homo sapiens"), (5, 5, 5, "D", 10239, 1, "Viruses")])
+                             (5, 5, 0, "G", 9605, 4, "Homo"), (5, 5, 5, "S", 9606, 5, "Homo sapiens"), (5, 5, 5, "R1", 10239, 1, "Viruses")])   # 2025 NCBI: an acellular root
 # S2: 5 unclassified, Escherichia 60, Streptococcus 35 (8 columns, --report-minimizer-data)
 s2 = ([(5, 5, 5, "U", 0, 0, "unclassified"), (95, 95, 0, "R", 1, 0, "root"), (95, 95, 0, "D", 2, 1, "Bacteria")]
       + shift(ECO, 2, 60) + [(60, 60, 60, "G", 561, 6, "Escherichia")]
       + shift(STR, 2, 35) + [(35, 35, 35, "G", 1301, 6, "Streptococcus")])
-# C1 (control): a Bracken report, 20 unclassified, Streptococcus gordonii 80
-c1 = ([(20, 20, 20, "U", 0, 0, "unclassified"), (80, 80, 0, "R", 1, 0, "root"), (80, 80, 0, "D", 2, 1, "Bacteria")]
+# C1 (control): a Bracken report (bracken -w writes no unclassified row): Streptococcus gordonii 80
+c1 = ([(80, 80, 0, "R", 1, 0, "root"), (80, 80, 0, "D", 2, 1, "Bacteria")]
       + shift(STR, 2, 80) + [(80, 80, 0, "G", 1301, 6, "Streptococcus"), (80, 80, 80, "S", 1302, 7, "Streptococcus gordonii")])
 open(f"{D}/kraken2/S1.kraken2.report.txt", "w", newline="\n").write(kreport(s1))
 open(f"{D}/kraken2/S2.kraken2.report.txt", "w", newline="\n").write(kreport(s2, eight=True))
@@ -55,8 +55,18 @@ tp = [["taxonomy_id", "name", "rank", "lineage", "rank_lineage", "S1", "S2", "C1
       ["9606", "Homo sapiens", "species",
        "cellular organisms;Eukaryota;Opisthokonta;Metazoa;Chordata;Mammalia;Primates;Hominidae;Homo;Homo sapiens",
        "cellular root;domain;clade;kingdom;phylum;class;order;family;genus;species", "5", "0", "0"],
-      ["10239", "Viruses", "superkingdom", "Viruses", "superkingdom", "5", "0", "0"]]
+      ["10239", "Viruses", "acellular root", "Viruses", "acellular root", "5", "0", "0"]]
 open(f"{D}/taxpasta_kraken2.tsv", "w", newline="\n").write("\n".join("\t".join(r) for r in tp) + "\n")
+
+# taxpasta from MetaPhlAn: cumulative values at every rank (x 1e6), t__ rows merged into taxid 0
+tm = [["taxonomy_id", "name", "rank", "lineage", "rank_lineage", "S1", "S2"],
+      ["0", "", "", "", "", "900000", "600000"],
+      ["2", "Bacteria", "domain", "cellular organisms;Bacteria", "cellular root;domain", "900000", "950000"],
+      ["561", "Escherichia", "genus", E, ER, "900000", "600000"],
+      ["562", "Escherichia coli", "species", E + ";Escherichia coli", ER + ";species", "900000", "600000"],
+      ["1301", "Streptococcus", "genus", S, ER, "0", "350000"],
+      ["1302", "Streptococcus gordonii", "species", S + ";Streptococcus gordonii", ER + ";species", "0", "350000"]]
+open(f"{D}/taxpasta_metaphlan.tsv", "w", newline="\n").write("\n".join("\t".join(r) for r in tm) + "\n")
 
 # MetaPhlAn merged relative abundances (%)
 EC = "k__Bacteria|p__Pseudomonadota|c__Gammaproteobacteria|o__Enterobacterales|f__Enterobacteriaceae|g__Escherichia"
