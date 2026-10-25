@@ -5,6 +5,9 @@ cs_findings <- function(project) {
   out <- list()
   add <- function(...) out[[length(out) + 1]] <<- .f(...)
   step_unit <- .fill_labels("% of {sample} reads", .cs_labels(project$config))
+  smp <- project$samples
+  n_input <- table(as.character(smp$group[!smp$is_control]))
+  add("controls", sum(smp$is_control), "standard/samples.tsv", "libraries")
   for (id in names(project$summary)) {
     smi <- project$summary[[id]]
     for (i in seq_len(nrow(smi$groups))) {
@@ -13,17 +16,73 @@ cs_findings <- function(project) {
       add(sprintf("%s|%s|genera", id, g), r$genera, "groups.csv", "genera", id, g)
       add(sprintf("%s|%s|median_reads", id, g), r$median_reads, "groups.csv",
           if (identical(attr(project$filtered[[id]]$raw_all, "units"), "relative")) "parts per million" else "reads", id, g)
+      if (!is.null(r$patients)) add(sprintf("%s|%s|patients", id, g), r$patients, "groups.csv", "patients", id, g)
+      # what the group started with and what the depth filter took: a negligible share of the reads
+      # can still be a large share of one group's libraries, and only this pair shows it
+      gi <- as.character(g)
+      if (!is.na(n_input[gi])) {
+        add(sprintf("%s|%s|libraries_input", id, g), as.integer(n_input[gi]), "standard/samples.tsv", "libraries", id, g)
+        add(sprintf("%s|%s|libraries_dropped", id, g), as.integer(n_input[gi]) - r$libraries, "standard/samples.tsv", "libraries", id, g)
+      }
       tp <- smi$top[smi$top$group == g & smi$top$rank == 1, ]
       if (nrow(tp)) {
         add(sprintf("%s|%s|top_genus", id, g), tp$genus, "top_genera.csv", "genus", id, g)
         add(sprintf("%s|%s|top_genus_pct", id, g), round(100 * tp$mean_rel, 4), "top_genera.csv", "% mean relative abundance", id, g)
       }
+      # every rank, so a report can tabulate the leading genera instead of naming only the first
+      tg <- smi$top[smi$top$group == g, ]
+      for (j in seq_len(nrow(tg))) {
+        add(sprintf("%s|%s|top|%s|genus", id, g, tg$rank[j]), tg$genus[j], "top_genera.csv", "genus", id, g)
+        add(sprintf("%s|%s|top|%s|pct", id, g, tg$rank[j]), round(100 * tg$mean_rel[j], 4), "top_genera.csv", "% mean relative abundance", id, g)
+      }
+      bn <- smi$beneath[smi$beneath$group == g, ]
+      for (j in seq_len(NROW(bn))) {
+        add(sprintf("%s|%s|beneath|%s|genus", id, g, bn$rank[j]), bn$genus[j], "beneath.csv", "genus", id, g)
+        add(sprintf("%s|%s|beneath|%s|pct", id, g, bn$rank[j]), round(100 * bn$mean_rel[j], 4), "beneath.csv", "% mean relative abundance", id, g)
+        add(sprintf("%s|%s|beneath|%s|control_pct", id, g, bn$rank[j]), round(100 * bn$control_mean[j], 4), "beneath.csv", "% mean relative abundance", id, g)
+        add(sprintf("%s|%s|beneath|%s|enriched", id, g, bn$rank[j]), bn$sample_enriched[j], "beneath.csv", "enriched over controls", id, g)
+      }
     }
     add(sprintf("%s|core", id), nrow(smi$core), "core.csv", "genera", id)
+    # the core ranked by abundance x prevalence: a report that names no core genus has not read it
+    cr <- utils::head(smi$core, project$config$top_n)
+    for (j in seq_len(NROW(cr))) {
+      add(sprintf("%s|core|%d|genus", id, j), cr$genus[j], "core.csv", "genus", id)
+      add(sprintf("%s|core|%d|pct", id, j), round(100 * cr$mean_rel[j], 4), "core.csv", "% mean relative abundance", id)
+      add(sprintf("%s|core|%d|prevalence", id, j), round(cr$prevalence[j], 4), "core.csv", "share of libraries", id)
+    }
     add(sprintf("%s|shared_all_but_last", id), smi$shared_all_but_last, "intersections.csv", "genera", id)
+    for (j in seq_len(NROW(smi$intersections)))
+      add(sprintf("intersections|%s|%s|genera", id, smi$intersections$groups[j]), smi$intersections$genera[j],
+          "intersections.csv", "genera", id)
+    # balanced resampling: whether a dominance difference survives equalising the group sizes
+    rs <- smi$resampling
+    for (j in seq_len(NROW(rs))) {
+      k <- sprintf("resampling|%s|%s", id, rs$group[j])
+      add(paste0(k, "|n"), rs$n[j], "resampling.csv", "libraries drawn", id, rs$group[j])
+      for (cc in c("top_share", "lo", "hi"))
+        add(paste0(k, "|", cc), round(rs[[cc]][j], 4), "resampling.csv", "share of reads", id, rs$group[j])
+    }
+    cp <- smi$comparisons
+    for (j in seq_len(NROW(cp))) {
+      k <- sprintf("comparison|%s|%s|%s", id, cp$comparison[j], cp$set[j])
+      for (cc in c("libraries", "patients", "genera")) if (!is.null(cp[[cc]])) add(paste0(k, "|", cc), cp[[cc]][j], "comparison_sets.csv", cc, id)
+    }
     st <- project$filtered[[id]]$steps
     for (j in seq_len(nrow(st))) add(sprintf("%s|steps|%s|pct", id, st$step[j]), round(st$pct[j], 4),
                                      "filter_steps.csv", step_unit, id)
+    # which taxa decontam actually removed, and how many of them carry no prevalence information
+    fl <- project$filtered[[id]]$flags
+    if (!is.null(fl) && NROW(fl)) for (lv in unique(as.character(fl$level))) {
+      sel <- fl[as.character(fl$level) == lv & !is.na(fl$contaminant) & fl$contaminant, ]
+      add(sprintf("flags|%s|%s|flagged", id, lv), NROW(sel), "decontam_flags.csv", lv, id)
+      if (NROW(sel)) {
+        add(sprintf("flags|%s|%s|taxa", id, lv), paste(sel$taxon, collapse = ", "), "decontam_flags.csv", lv, id)
+        if (!is.null(sel$prev_control) && !is.null(sel$prev_sample))
+          add(sprintf("flags|%s|%s|singletons", id, lv), sum(sel$prev_control == 1 & sel$prev_sample == 1),
+              "decontam_flags.csv", paste(lv, "seen once in one control and one sample"), id)
+      }
+    }
   }
   grid <- project$robust$grid
   for (i in seq_len(nrow(grid))) {
@@ -46,8 +105,46 @@ cs_findings <- function(project) {
       if (!is.null(pp[[k]]) && !is.na(pp[[k]][i])) add(paste0(key, "|", k), as.character(pp[[k]][i]), "per_patient.csv", k, pp$classification[i], pp$group[i])
   }
   th <- project$decontam$thresholds
-  for (i in seq_len(NROW(th))) add(sprintf("decontam|%s|%s|%s|%s|flagged", th$classification[i], th$method[i], th$level[i], th$threshold[i]),
-                                   th$flagged[i], "decontam_thresholds.csv", if (identical(th$level[i], "species")) "species" else "genera", th$classification[i])
+  for (i in seq_len(NROW(th))) {
+    k <- sprintf("decontam|%s|%s|%s|%s", th$classification[i], th$method[i], th$level[i], th$threshold[i])
+    add(paste0(k, "|flagged"), th$flagged[i], "decontam_thresholds.csv",
+        if (identical(th$level[i], "species")) "species" else "genera", th$classification[i])
+    # the read share the flagged taxa carry: a count alone cannot say whether a threshold is mild or drastic
+    if (!is.null(th$sample_read_pct)) add(paste0(k, "|read_pct"), round(th$sample_read_pct[i], 4),
+        "decontam_thresholds.csv", step_unit, th$classification[i])
+  }
+  cl <- project$decontam$classes
+  if (!is.null(cl) && NROW(cl)) for (ci in unique(as.character(cl$classification))) {
+    sub <- cl[as.character(cl$classification) == ci, ]
+    # how many genera fall in each class and how much of the reads they carry; the three classes
+    # are a ratio, not a test, so these counts are the honest way to report them
+    for (cls in unique(as.character(sub$class))) {
+      s2 <- sub[as.character(sub$class) == cls, ]
+      add(sprintf("classes|%s|%s|genera", ci, cls), NROW(s2), "decontam_classes.csv", "genera", ci)
+      add(sprintf("classes|%s|%s|read_pct", ci, cls), round(sum(s2$sample_mean_pct, na.rm = TRUE), 4),
+          "decontam_classes.csv", step_unit, ci)
+    }
+    # per-genus class, ratio and DNA-concentration correlation, for the genera a report discusses
+    keep <- unique(c(project$summary[[ci]]$top$genus, project$summary[[ci]]$beneath$genus,
+                     project$robust$grid$genus[!is.na(project$robust$grid$genus)]))
+    for (j in which(sub$genus %in% keep)) {
+      k <- sprintf("class|%s|%s", ci, sub$genus[j])
+      add(paste0(k, "|class"), sub$class[j], "decontam_classes.csv", "class", ci)
+      add(paste0(k, "|sample_pct"), round(sub$sample_mean_pct[j], 4), "decontam_classes.csv", "% mean relative abundance", ci)
+      add(paste0(k, "|control_pct"), round(sub$control_mean_pct[j], 4), "decontam_classes.csv", "% mean relative abundance", ci)
+      if (is.finite(sub$ratio[j])) add(paste0(k, "|ratio"), round(sub$ratio[j], 4), "decontam_classes.csv", "sample mean / control mean", ci)
+      if (!is.na(sub$rho_dna_conc[j])) add(paste0(k, "|rho"), round(sub$rho_dna_conc[j], 4), "decontam_classes.csv",
+                                           "Spearman rho with DNA concentration", ci)
+    }
+  }
+  # the confounding screen: one variable at a time, so these are a screen and not a model
+  vr <- project$confound$variance
+  for (i in seq_len(NROW(vr))) {
+    k <- sprintf("variance|%s|%s", vr$classification[i], vr$variable[i])
+    add(paste0(k, "|r2"), round(vr$r2[i], 4), "variance_explained.csv", "share of genus-composition variance", vr$classification[i])
+    add(paste0(k, "|p"), vr$p[i], "variance_explained.csv", "permutation p", vr$classification[i])
+    add(paste0(k, "|n"), vr$n[i], "variance_explained.csv", "libraries", vr$classification[i])
+  }
   # run settings, so the report text can quote them as tokens too (source "config": inputs, not results)
   cfg <- project$config
   for (k in c("top_n", "enrichment_fold", "high_load", "fold_change")) if (!is.null(cfg[[k]])) add(sprintf("config|%s", k), cfg[[k]], "config", "setting")

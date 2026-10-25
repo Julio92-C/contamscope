@@ -41,6 +41,40 @@ test_that("the filter-step unit in findings follows the configured sample label"
   expect_equal(units, "% of airway sample reads")
 })
 
+test_that("findings cover the tables a report argues from, not only the headline numbers", {
+  out <- tempfile("cscover")
+  p <- suppressWarnings(cs_run(toy_config(), out_dir = out, verify = FALSE, permutations = 99))
+  fj <- jsonlite::read_json(file.path(p$out_dir, "findings.json"))
+  ids <- vapply(fj, `[[`, "", "id")
+  v <- function(id) fj[[match(id, ids)]]$value
+  # every table cs_write emits and a report leans on must be reachable as a token, or the writer
+  # is forced to type the number in by hand
+  for (src in c("groups.csv", "core.csv", "beneath.csv", "resampling.csv", "comparison_sets.csv",
+                "intersections.csv", "decontam_classes.csv", "decontam_flags.csv", "variance_explained.csv",
+                "decontam_thresholds.csv", "top_genera.csv"))
+    expect_true(src %in% vapply(fj, `[[`, "", "source"), info = src)
+  g <- utils::read.csv(file.path(p$out_dir, "groups.csv"))
+  expect_equal(v("short_A_R1|High|patients"), g$patients[g$classification == "short_A_R1" & g$group == "High"])
+  # the depth filter's read share and its library share are different facts; both must be quotable
+  expect_equal(v("short_A_R1|High|libraries_input"),
+               v("short_A_R1|High|libraries") + v("short_A_R1|High|libraries_dropped"))
+  cls <- utils::read.csv(file.path(p$out_dir, "decontam_classes.csv"))
+  cls <- cls[cls$classification == "short_A_R1", ]
+  for (k in unique(cls$class))
+    expect_equal(v(sprintf("classes|short_A_R1|%s|genera", k)), sum(cls$class == k), info = k)
+  rs <- utils::read.csv(file.path(p$out_dir, "resampling.csv"))
+  rs <- rs[rs$classification == "short_A_R1" & rs$group == "High", ]
+  expect_equal(v("resampling|short_A_R1|High|top_share"), round(rs$top_share, 4))
+  expect_equal(v("resampling|short_A_R1|High|lo"), round(rs$lo, 4))
+  vr <- utils::read.csv(file.path(p$out_dir, "variance_explained.csv"))
+  vr <- vr[vr$classification == "short_A_R1" & vr$variable == "group", ]
+  if (nrow(vr)) expect_equal(v("variance|short_A_R1|group|r2"), round(vr$r2, 4))
+  # a ratio of Inf (a genus absent from the controls) is not valid JSON and must be left out
+  raw <- paste(readLines(file.path(p$out_dir, "findings.json")), collapse = "")
+  expect_false(grepl("Inf|NaN", raw))
+  expect_silent(jsonlite::fromJSON(raw))
+})
+
 test_that("the verification bundle is self-describing and finding ids are unique", {
   out <- tempfile("csbundle")
   p <- suppressWarnings(cs_run(toy_config(), out_dir = out, verify = FALSE, permutations = 99))
