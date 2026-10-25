@@ -4,6 +4,7 @@
 cs_findings <- function(project) {
   out <- list()
   add <- function(...) out[[length(out) + 1]] <<- .f(...)
+  step_unit <- .fill_labels("% of {sample} reads", .cs_labels(project$config))
   for (id in names(project$summary)) {
     smi <- project$summary[[id]]
     for (i in seq_len(nrow(smi$groups))) {
@@ -22,7 +23,7 @@ cs_findings <- function(project) {
     add(sprintf("%s|shared_all_but_last", id), smi$shared_all_but_last, "intersections.csv", "genera", id)
     st <- project$filtered[[id]]$steps
     for (j in seq_len(nrow(st))) add(sprintf("%s|steps|%s|pct", id, st$step[j]), round(st$pct[j], 4),
-                                     "filter_steps.csv", "% of tissue reads", id)
+                                     "filter_steps.csv", step_unit, id)
   }
   grid <- project$robust$grid
   for (i in seq_len(nrow(grid))) {

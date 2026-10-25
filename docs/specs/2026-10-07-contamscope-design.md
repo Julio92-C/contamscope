@@ -106,7 +106,7 @@ out_dir: results/contamscope
 ```
 
 `decontam.method: auto` chooses the method from the data: `combined` when at least 3 non-control libraries scored
-by decontam have a positive `dna_conc`, otherwise `prevalence`. `levels` lists the ranks decontam scores and removes: `genus` and/or `species` (any other level stops `cs_config`). `libraries: groups` scores the grouped tissue libraries and the controls; `libraries: all` scores every
+by decontam have a positive `dna_conc`, otherwise `prevalence`. `levels` lists the ranks decontam scores and removes: `genus` and/or `species` (any other level stops `cs_config`). `libraries: groups` scores the grouped sample libraries and the controls; `libraries: all` scores every
 library of the output that is in the sample sheet. A comparison entry takes only `id`, `column`, `levels`,
 `subset_group` and `matched_normal`; any other key stops `cs_config`.
 
@@ -119,9 +119,9 @@ The functions run in this order:
 | Template | `cs_init(dir)` | Writes the config template. |
 | Read | `cs_read(config)` | Runs the adapters and returns a `cs_project`. Output libraries absent from the sheet are ignored and noted, as are sheet libraries absent from an output and group values that are neither groups nor controls; it stops only when no library of an output matches the sheet. |
 | Validate | `cs_check(project)` | Stops on a missing group or control, an empty lineage or one without any genus, a precomputed decontam method without a decontaminated table, and a comparison column, `subset_group`, variable or site column that does not exist (naming it and the sheet). Empty or HTML taxonomy files stop at `cs_read`. Warns when an optional field is missing. |
-| Filter | `cs_filter(project)` | Filtered tables plus the reads removed at each step (non-bacterial/unassigned, taxon below the read minimum, removed genera, decontam, libraries below depth, retained). Retained counts only the analysis libraries; the reads of tissue libraries below `min_lib_reads` are the 'libraries below depth' step. The steps must add up to 100% of tissue reads. |
-| Controls | `cs_decontam(project)` | Scores exactly what the filter scored (the table after the read minimum and removed genera, on the decontam libraries, at each configured level) with the method the filter applied plus prevalence for comparison (with `precomputed` or `none`, prevalence and, when the data allow it, combined); the threshold table (0.01 / 0.1 / 0.5: features flagged and the share of tissue reads they carry); tissue:control ratio classes (tissue-enriched ≥ fold, shared, control-dominant); correlation of each taxon with DNA concentration. |
-| Composition | `cs_summary(project)` | Top-N per group; core (present in every group) ranked by abundance × prevalence; beneath-the-dominant layer (ranks N+1 to 2N) with tissue-enrichment flags; balanced resampling of the top-N share; genus sets for the intersections; comparison sets. |
+| Filter | `cs_filter(project)` | Filtered tables plus the reads removed at each step (non-bacterial/unassigned, taxon below the read minimum, removed genera, decontam, libraries below depth, retained). Retained counts only the analysis libraries; the reads of sample libraries below `min_lib_reads` are the 'libraries below depth' step. The steps must add up to 100% of sample reads. |
+| Controls | `cs_decontam(project)` | Scores exactly what the filter scored (the table after the read minimum and removed genera, on the decontam libraries, at each configured level) with the method the filter applied plus prevalence for comparison (with `precomputed` or `none`, prevalence and, when the data allow it, combined); the threshold table (0.01 / 0.1 / 0.5: features flagged and the share of sample reads they carry); sample:control ratio classes (sample-enriched ≥ fold, shared, control-dominant); correlation of each taxon with DNA concentration. |
+| Composition | `cs_summary(project)` | Top-N per group; core (present in every group) ranked by abundance × prevalence; beneath-the-dominant layer (ranks N+1 to 2N) with sample-enrichment flags; balanced resampling of the top-N share; genus sets for the intersections; comparison sets. |
 | Robustness | `cs_robust(project)` | A findings × classifications grid (holds / does not hold); median Bray–Curtis agreement of the same library between classifications; cross-platform pairs (shared genera, Spearman ρ over genera detected on both, paired versus unpaired Bray–Curtis). |
 | Confounding | `cs_confound(project)` | Single-variable PERMANOVA R² for each variable; a per-patient re-check of every library-level finding (patients with ≥ 1 library meeting the condition); for each signal, the share of it in one batch and in one patient; a proximal/distal gradient when a site column is given. |
 | Verify | `cs_verify(project, dir)` | Calls `inst/verify/verify.py` on the output folder `dir`. From the raw tables, with separate code, it recomputes per classification and group the libraries, genera, median reads, top genus and its abundance, the core, the genera shared by all groups but the last, the high-load shares, and every read-accounting step (and that the steps add up to 100%). It does not recompute decontam scores, the robustness verdicts or the per-patient checks; it takes decontam's removals as given. Returns a pass/fail table and records the outcome in `run_log.txt`. |
@@ -157,7 +157,7 @@ All outputs go to one folder per run, `out_dir/<date>_<project>/`:
 - **Toy dataset with planted truths.** Two platforms, two classifiers and two references (eight classifications);
   four groups; controls; patients; batches; DNA concentration. Planted are:
   - (a) a reagent contaminant whose share falls as DNA concentration rises, which must be flagged;
-  - (b) a genus that dominates the controls but is tissue-like, which must not be flagged by the combined method;
+  - (b) a genus that dominates the controls but is sample-like, which must not be flagged by the combined method;
   - (c) a signal carried by one patient, which must be marked patient-clustered;
   - (d) a signal confined to one batch, which must be marked batch-concentrated;
   - (e) a taxonomy file that is empty or HTML, which `cs_read` must stop on.
@@ -174,10 +174,10 @@ All outputs go to one folder per run, `out_dir/<date>_<project>/`:
 The standard figures are:
 - rarefaction;
 - control composition (x-axis: control code with its reads; control sources in the caption);
-- control and tissue prevalence;
+- control and sample prevalence;
 - reads removed by the filter;
 - top-N per group and the continuum stream;
-- beneath-the-dominant genera (tissue-enriched genera in bold);
+- beneath-the-dominant genera (sample-enriched genera in bold);
 - intersections and UpSet;
 - core heatmap (full group names);
 - comparison panels;

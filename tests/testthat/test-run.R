@@ -16,6 +16,31 @@ test_that("cs_run writes every output and a findings file whose numbers match th
   expect_equal(sum(unlist(lapply(fj[grepl("^short_A_R1[|]steps[|]", ids)], `[[`, "value"))), 100, tolerance = 1e-3)
 })
 
+test_that("no written output names a specimen type: column names and class values stay generic", {
+  out <- tempfile("csgeneric")
+  p <- suppressWarnings(cs_run(toy_config(), out_dir = out, verify = FALSE, permutations = 99))
+  # The engine must not assume what the libraries are made of. A cohort of breath or stool has no
+  # tissue, so a column called tissue_mean_pct or a class called tissue-enriched is simply wrong there.
+  banned <- "tissue|biopsy|serum|plasma|swab"
+  for (f in list.files(p$out_dir, pattern = "[.]csv$", recursive = TRUE)) {
+    hdr <- names(utils::read.csv(file.path(p$out_dir, f), nrows = 1, check.names = FALSE))
+    expect_false(any(grepl(banned, hdr, ignore.case = TRUE)), info = paste(f, paste(hdr, collapse = ",")))
+  }
+  cls <- utils::read.csv(file.path(p$out_dir, "decontam_classes.csv"))
+  expect_setequal(unique(cls$class), c("sample-enriched", "shared", "control-dominant"))
+  fj <- paste(readLines(file.path(p$out_dir, "findings.json")), collapse = " ")
+  expect_false(grepl(banned, fj, ignore.case = TRUE), info = "findings.json feeds the report's number tokens")
+})
+
+test_that("the filter-step unit in findings follows the configured sample label", {
+  cfg <- cs_config(toy_config())
+  cfg$labels <- list(sample = "airway sample", samples = "airway samples")
+  p <- suppressWarnings(cs_run(cfg, out_dir = tempfile("cslab"), verify = FALSE, permutations = 99))
+  fj <- jsonlite::read_json(file.path(p$out_dir, "findings.json"))
+  units <- unique(unlist(lapply(fj[grepl("[|]steps[|]", vapply(fj, `[[`, "", "id"))], `[[`, "unit")))
+  expect_equal(units, "% of airway sample reads")
+})
+
 test_that("the verification bundle is self-describing and finding ids are unique", {
   out <- tempfile("csbundle")
   p <- suppressWarnings(cs_run(toy_config(), out_dir = out, verify = FALSE, permutations = 99))

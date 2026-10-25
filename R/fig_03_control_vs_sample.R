@@ -6,7 +6,7 @@
                   "Bold: removed by decontam."),
   data = function(project, id) {
     fo <- project$filtered[[id]]; tab <- fo$decontam_input$table
-    ctrl <- intersect(fo$controls, colnames(tab$counts)); smp <- intersect(fo$tissue, colnames(tab$counts))
+    ctrl <- intersect(fo$controls, colnames(tab$counts)); smp <- intersect(fo$sample_libs, colnames(tab$counts))
     if (!length(ctrl) || !length(smp)) return(data.frame())
     gm <- cs_rank(tab, "genus", c(smp, ctrl))
     if (!nrow(gm)) return(data.frame())

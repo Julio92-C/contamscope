@@ -1,4 +1,4 @@
-test_that("cs_decontam reports thresholds, scores and tissue/control classes", {
+test_that("cs_decontam reports thresholds, scores and sample/control classes", {
   p <- toy_project("decontam")
   d <- p$decontam
   expect_setequal(unique(d$thresholds$method), c("prevalence", "combined"))
@@ -9,8 +9,8 @@ test_that("cs_decontam reports thresholds, scores and tissue/control classes", {
   expect_gt(sc$rho_dna_conc_raw[sc$taxon == "Acinetobacter"], 0)
   cl <- d$classes[d$classes$classification == "short_A_R1", ]
   expect_equal(cl$class[cl$genus == "Acinetobacter"], "control-dominant")
-  expect_equal(cl$class[cl$genus == "Haemophilus"], "tissue-enriched")
-  expect_true(all(cl$class %in% c("tissue-enriched", "shared", "control-dominant")))
+  expect_equal(cl$class[cl$genus == "Haemophilus"], "sample-enriched")
+  expect_true(all(cl$class %in% c("sample-enriched", "shared", "control-dominant")))
 })
 
 test_that("the threshold table scores exactly what the filter scored (toy, combined at 0.1)", {

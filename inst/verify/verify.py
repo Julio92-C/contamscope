@@ -3,7 +3,7 @@
 Reads <out_dir>/standard (raw tables in the standard format, the sample sheet, the filter settings and the decontam
 removals) and <out_dir>/findings.json. It re-applies the filter and recomputes, for every classification and group:
 libraries, genera, median reads, top genus and its abundance, the core, the genera shared by all groups but the
-last, the high-load shares, and every read-accounting step as a share of tissue reads (and that the reported steps
+last, the high-load shares, and every read-accounting step as a share of sample reads (and that the reported steps
 add up to 100%). It does not recompute decontam scores, the robustness verdicts or the per-patient checks.
 Writes verify_results.csv; exit code 1 on any failure.
 Usage: python verify.py <out_dir>
@@ -47,13 +47,13 @@ def reads_where(c, keep, cols):
     return reads(c[keep], cols)
 
 
-def nonbacterial(c, lin, a, tissue, shotgun):
+def nonbacterial(c, lin, a, sample_libs, shotgun):
     """Reads that are not Bacteria/Archaea; split into unclassified, host and other for shotgun tables."""
-    allr = reads(c, tissue) - reads(a[0], tissue)
+    allr = reads(c, sample_libs) - reads(a[0], sample_libs)
     if not shotgun:
         return {"non-bacterial / unassigned": allr}
-    un = reads_where(c, lin["domain"].isin(["unassigned"]), tissue)
-    host = reads_where(c, ~lin["domain"].isin(["Bacteria", "Archaea", "unassigned"]) & lin["phylum"].isin(["Chordata"]), tissue)
+    un = reads_where(c, lin["domain"].isin(["unassigned"]), sample_libs)
+    host = reads_where(c, ~lin["domain"].isin(["Bacteria", "Archaea", "unassigned"]) & lin["phylum"].isin(["Chordata"]), sample_libs)
     return {"unclassified": un, "host": host, "other non-bacterial": allr - un - host}
 
 
@@ -76,27 +76,27 @@ def reads(c, cols):
 
 for cid, method in P["methods"].items():
     raw, raw_lin = load(cid)
-    tissue = [x for x in raw.columns if x in GROUP]
+    sample_libs = [x for x in raw.columns if x in GROUP]
     removed = [x for x in (std / f"{cid}_removed.txt").read_text(encoding="utf-8").splitlines() if x]
-    total = reads(raw, tissue)
+    total = reads(raw, sample_libs)
     shotgun = bool(P.get("shotgun", {}).get(cid, False))
     if method == "precomputed":
         dec = load(f"{cid}_dec")
         a, b, _, filt = stages(*dec, [])
-        removed_reads = {"decontam (precomputed)": total - reads(dec[0], tissue),
-                         **nonbacterial(dec[0], dec[1], a, tissue, shotgun),
-                         "taxon below read minimum": reads(a[0], tissue) - reads(b[0], tissue),
-                         "removed genera": reads(b[0], tissue) - reads(filt[0], tissue)}
+        removed_reads = {"decontam (precomputed)": total - reads(dec[0], sample_libs),
+                         **nonbacterial(dec[0], dec[1], a, sample_libs, shotgun),
+                         "taxon below read minimum": reads(a[0], sample_libs) - reads(b[0], sample_libs),
+                         "removed genera": reads(b[0], sample_libs) - reads(filt[0], sample_libs)}
     else:
         a, b, g2, filt = stages(raw, raw_lin, removed)
-        removed_reads = {**nonbacterial(raw, raw_lin, a, tissue, shotgun),
-                         "taxon below read minimum": reads(a[0], tissue) - reads(b[0], tissue),
-                         "removed genera": reads(b[0], tissue) - reads(g2[0], tissue),
-                         "decontam": reads(g2[0], tissue) - reads(filt[0], tissue)}
+        removed_reads = {**nonbacterial(raw, raw_lin, a, sample_libs, shotgun),
+                         "taxon below read minimum": reads(a[0], sample_libs) - reads(b[0], sample_libs),
+                         "removed genera": reads(b[0], sample_libs) - reads(g2[0], sample_libs),
+                         "decontam": reads(g2[0], sample_libs) - reads(filt[0], sample_libs)}
     c, lin = filt
-    depth = c.reindex(columns=tissue, fill_value=0).sum()
-    libs = [x for x in tissue if depth[x] >= P["min_lib_reads"]]
-    removed_reads["libraries below depth"] = reads(c, [x for x in tissue if x not in libs])
+    depth = c.reindex(columns=sample_libs, fill_value=0).sum()
+    libs = [x for x in sample_libs if depth[x] >= P["min_lib_reads"]]
+    removed_reads["libraries below depth"] = reads(c, [x for x in sample_libs if x not in libs])
     removed_reads["retained"] = reads(c, libs)
     for step, n in removed_reads.items():
         check(f"{cid}|steps|{step}|pct", round(100 * n / max(total, 1), 4), 1e-3)

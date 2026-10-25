@@ -54,10 +54,10 @@ cs_palette <- function(project) {
   .need(project, "summary", "cs_palette", "cs_summary")
   N <- project$config$top_n; pinned <- project$config$palette %||% list()
   ord <- function(rank, tops) {
-    tissue <- .by_mean(.rank_means(project, rank, "analysis"))
+    smp <- .by_mean(.rank_means(project, rank, "analysis"))
     ctrl <- .by_mean(.rank_means(project, rank, "controls"))
-    first <- if (length(tops)) intersect(tissue, tops) else tissue
-    unique(c(first, setdiff(utils::head(ctrl, N), first), tissue, ctrl))
+    first <- if (length(tops)) intersect(smp, tops) else smp
+    unique(c(first, setdiff(utils::head(ctrl, N), first), smp, ctrl))
   }
   set_tops <- function(cg) if (is.null(cg)) character(0) else unlist(lapply(split(cg, paste(cg$comparison, cg$set)), function(x)
     utils::head(x$genus[x$mean_rel > 0][order(-x$mean_rel[x$mean_rel > 0], x$genus[x$mean_rel > 0])], N)))

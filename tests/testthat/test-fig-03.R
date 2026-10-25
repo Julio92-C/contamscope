@@ -3,7 +3,7 @@ test_that("03 lists genera found in the controls with prevalence and share for b
   d <- .spec_03()$data(p, "short_A_R1")
   fo <- p$filtered$short_A_R1
   tab <- fo$decontam_input$table
-  gm <- cs_rank(tab, "genus", c(fo$tissue, fo$controls))
+  gm <- cs_rank(tab, "genus", c(fo$sample_libs, fo$controls))
   in_c <- rownames(gm)[rowSums(gm[, fo$controls, drop = FALSE] > 0) > 0]
   expect_true(all(d$genus %in% in_c))
   expect_lte(length(unique(d$genus)), 25)
@@ -12,7 +12,7 @@ test_that("03 lists genera found in the controls with prevalence and share for b
   pc <- d$value[d$genus == g & d$set == "control" & d$measure == "prevalence"]
   expect_equal(pc, 100 * mean(gm[g, fo$controls] > 0))
   ps <- d$value[d$genus == g & d$set == "sample" & d$measure == "prevalence"]
-  expect_equal(ps, 100 * mean(gm[g, fo$tissue] > 0))
+  expect_equal(ps, 100 * mean(gm[g, fo$sample_libs] > 0))
   fl <- fo$flags; hit <- as.character(fl$taxon[fl$contaminant & fl$level == "genus"])
   expect_equal(unique(d$genus[d$flagged]), intersect(unique(d$genus), hit))
   expect_true(all(d$value >= 0 & d$value <= 100))

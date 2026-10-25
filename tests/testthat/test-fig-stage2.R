@@ -5,7 +5,7 @@ test_that("08 equals the engine's beneath-the-dominant table; enriched genera ar
   p <- toy_project("summary")
   b <- p$summary$short_A_R1$beneath; b <- b[b$mean_rel > 0, ]
   d <- .spec_08()$data(p, "short_A_R1")
-  expect_equal(d$genus, b$genus); expect_equal(d$pct, 100 * b$mean_rel); expect_equal(d$enriched, b$tissue_enriched)
+  expect_equal(d$genus, b$genus); expect_equal(d$pct, 100 * b$mean_rel); expect_equal(d$enriched, b$sample_enriched)
   expect_equal(range(d$rank), c(p$config$top_n + 1, max(b$rank)))
   cap <- .fig_caption(.spec_08(), d, .cs_labels(p$config), p$config)
   expect_match(cap, sprintf("ranked %d to %d", min(d$rank), max(d$rank)))

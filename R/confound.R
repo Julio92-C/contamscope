@@ -73,7 +73,7 @@ cs_confound <- function(project, permutations = 999) {
     rows <- list()
     for (id in names(project$summary)) {
       smi <- project$summary[[id]]; cl <- project$decontam$classes
-      te <- intersect(cl$genus[cl$classification == id & cl$class == "tissue-enriched"], rownames(smi$rel))
+      te <- intersect(cl$genus[cl$classification == id & cl$class == "sample-enriched"], rownames(smi$rel))
       x <- colSums(smi$rel[te, , drop = FALSE])
       st_ <- s$site[match(smi$libs, s$sample_code)]
       known <- !is.na(st_)

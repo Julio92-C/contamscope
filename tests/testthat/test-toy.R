@@ -10,7 +10,7 @@ test_that("planted truth (a): the reagent signal is flagged by the combined test
   expect_true(all(vapply(p$filtered, function(f) "Ralstonia" %in% f$removed, TRUE)))
 })
 
-test_that("planted truth (b): the control-dominant but tissue-like genus is kept", {
+test_that("planted truth (b): the control-dominant but sample-like genus is kept", {
   p <- toy_project("filter")
   expect_false(any(vapply(p$filtered, function(f) "Acinetobacter" %in% f$removed, TRUE)))
 })

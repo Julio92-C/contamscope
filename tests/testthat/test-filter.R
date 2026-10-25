@@ -35,9 +35,9 @@ test_that("cs_filter applies the steps in order and the read accounting adds up"
   expect_equal(sum(f$steps$pct), 100)
   expect_equal(f$steps$step, c("non-bacterial / unassigned", "taxon below read minimum", "removed genera", "decontam", "libraries below depth", "retained"))
   expect_false("Streptococcus" %in% f$filt$lineage$genus)
-  expect_equal(f$tissue, c("S1", "S2", "S3", "S4"))
+  expect_equal(f$sample_libs, c("S1", "S2", "S3", "S4"))
   expect_equal(f$controls, c("C1", "C2"))
-  expect_true(all(f$analysis_libs %in% f$tissue))
+  expect_true(all(f$analysis_libs %in% f$sample_libs))
 })
 
 test_that("precomputed decontam uses the pipeline's decontaminated table first", {
@@ -71,7 +71,7 @@ test_that("prevalence decontam without negative control libraries stops", {
   expect_error(cs_filter(p), "no negative control")
 })
 
-test_that("precomputed path tolerates a decontaminated table missing a tissue library", {
+test_that("precomputed path tolerates a decontaminated table missing a sample library", {
   amp_dec <- list(id = "amp", platform = "P1", adapter = "ampliseq_dada2", path = "amp", decontaminated = TRUE)
   p <- cs_read(fx_config(list(amp_dec), list(filter = list(decontam = list(method = "precomputed")))))
   attr(p$tables$amp, "decontaminated") <- cs_cols(attr(p$tables$amp, "decontaminated"),
@@ -105,7 +105,7 @@ test_that("reads of libraries below depth are their own step and retained counts
          decontam = list(method = m, threshold = 0.5))))))
     f <- p$filtered$amp
     st <- stats::setNames(f$steps$reads, f$steps$step)
-    below <- setdiff(f$tissue, f$analysis_libs)
+    below <- setdiff(f$sample_libs, f$analysis_libs)
     expect_true(length(below) > 0 && length(f$analysis_libs) > 0, info = m)
     expect_equal(names(st)[length(st) - 1:0], c("libraries below depth", "retained"), info = m)
     expect_equal(st[["libraries below depth"]], sum(f$filt$counts[, below]), info = m)
@@ -120,7 +120,7 @@ test_that("a level with a single taxon is scored without error", {
   prev <- cs_decontam_flags(one, x$ctrl, method = "prevalence", threshold = 0.5)
   expect_equal(nrow(prev), 1)
   expect_equal(prev$taxon, "Contam")
-  expect_true(all(c("p_prevalence", "p_frequency", "p", "contaminant", "prev_control", "prev_tissue") %in% names(prev)))
+  expect_true(all(c("p_prevalence", "p_frequency", "p", "contaminant", "prev_control", "prev_sample") %in% names(prev)))
   expect_false(is.na(prev$p_prevalence))
   comb <- cs_decontam_flags(one, x$ctrl, x$conc, method = "combined", threshold = 0.1)
   expect_equal(nrow(comb), 1)

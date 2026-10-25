@@ -21,14 +21,14 @@ cs_decontam <- function(project, thresholds = c(0.01, 0.1, 0.5)) {
     prev <- fl$prevalence; comb <- fl$combined
     for (lv in unique(prev$level)) {
       rk <- cs_rank(inp$table, lv, inp$libs)
-      tis <- intersect(fo$tissue, colnames(rk))
+      tis <- intersect(fo$sample_libs, colnames(rk))
       share <- rowSums(rk[, tis, drop = FALSE]) / max(sum(rk[, tis]), 1)
       for (me in methods) {
         f_ <- fl[[me]][fl[[me]]$level == lv, , drop = FALSE]
         for (th in sort(unique(c(thresholds, inp$threshold)))) {
           hit <- f_$taxon[!is.na(f_$p) & f_$p < th]
           th_rows[[length(th_rows) + 1]] <- data.frame(classification = id, method = me, level = lv, threshold = th,
-            flagged = length(hit), tissue_read_pct = 100 * sum(share[hit]), stringsAsFactors = FALSE)
+            flagged = length(hit), sample_read_pct = 100 * sum(share[hit]), stringsAsFactors = FALSE)
         }
       }
       pl <- prev[prev$level == lv, , drop = FALSE]
@@ -47,11 +47,11 @@ cs_decontam <- function(project, thresholds = c(0.01, 0.1, 0.5)) {
     cm <- rowMeans(gc)
     gen <- rownames(gt)
     cmv <- ifelse(gen %in% names(cm), cm[gen], 0)
-    cl_rows[[id]] <- data.frame(classification = id, genus = gen, tissue_mean_pct = 100 * unname(tm),
+    cl_rows[[id]] <- data.frame(classification = id, genus = gen, sample_mean_pct = 100 * unname(tm),
       control_mean_pct = 100 * unname(cmv),
       in_controls = ifelse(gen %in% rownames(gc), rowSums(gc > 0)[gen], 0),
       ratio = ifelse(cmv > 0, unname(tm) / cmv, Inf),
-      class = ifelse(cmv == 0 | tm >= fold * cmv, "tissue-enriched", ifelse(tm >= cmv, "shared", "control-dominant")),
+      class = ifelse(cmv == 0 | tm >= fold * cmv, "sample-enriched", ifelse(tm >= cmv, "shared", "control-dominant")),
       rho_dna_conc = .spearman(gt, s$dna_conc[match(a, s$sample_code)]), stringsAsFactors = FALSE)
   }
   bind <- function(x) { if (!length(x)) return(NULL); y <- do.call(rbind, x); rownames(y) <- NULL; y }

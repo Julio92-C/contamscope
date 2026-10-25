@@ -31,7 +31,7 @@
       gb <- rownames(rel)[o[kb]]
       cmb <- ifelse(gb %in% names(cm), cm[gb], 0)
       beneath[[g]] <- data.frame(classification = id, group = g, rank = kb, genus = gb, mean_rel = unname(mr[o[kb]]),
-        control_mean = unname(cmb), tissue_enriched = unname(mr[o[kb]]) > 0 & unname(mr[o[kb]]) >= cfg$enrichment_fold * unname(cmb),
+        control_mean = unname(cmb), sample_enriched = unname(mr[o[kb]]) > 0 & unname(mr[o[kb]]) >= cfg$enrichment_fold * unname(cmb),
         stringsAsFactors = FALSE)
     }
     groups[[g]] <- data.frame(classification = id, group = g, libraries = length(l),

@@ -39,10 +39,10 @@ test_that("cs_summary stops clearly when no group has libraries", {
   expect_error(cs_summary(p), "short_A_R1")
 })
 
-test_that("genera absent from a group are never tissue-enriched", {
+test_that("genera absent from a group are never sample-enriched", {
   bm <- toy_project("summary")$summary$short_A_R1$beneath
   expect_true(any(bm$mean_rel == 0))
-  expect_false(any(bm$tissue_enriched[bm$mean_rel == 0]))
+  expect_false(any(bm$sample_enriched[bm$mean_rel == 0]))
 })
 
 test_that("cs_summary copes with a classification without controls", {
