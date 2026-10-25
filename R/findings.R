@@ -104,6 +104,26 @@ cs_findings <- function(project) {
     for (k in c("top_patient", "top_batch"))
       if (!is.null(pp[[k]]) && !is.na(pp[[k]][i])) add(paste0(key, "|", k), as.character(pp[[k]][i]), "per_patient.csv", k, pp$classification[i], pp$group[i])
   }
+  # the within-patient contrast: counts of patients, so a finding can be written as "n of m patients"
+  pd <- project$confound$paired
+  for (i in seq_len(NROW(pd))) {
+    key <- sprintf("paired|%s|%s", pd$statement[i], pd$classification[i])
+    for (k in c("patients_paired", "patients_higher", "patients_lower", "patients_tied", "patients_meeting_fold"))
+      if (!is.null(pd[[k]])) add(paste0(key, "|", k), pd[[k]][i], "paired.csv", "patients", pd$classification[i], pd$group[i])
+    if (!is.na(pd$p_sign[i])) add(paste0(key, "|p_sign"), signif(pd$p_sign[i], 4), "paired.csv", "sign-test p", pd$classification[i], pd$group[i])
+    add(paste0(key, "|direction_consistent"), pd$direction_consistent[i], "paired.csv", "more patients higher than lower",
+        pd$classification[i], pd$group[i])
+  }
+  psim <- project$confound$paired_similarity
+  for (i in seq_len(NROW(psim))) {
+    key <- sprintf("paired_similarity|%s|%s", psim$classification[i], psim$group[i])
+    add(paste0(key, "|patients_paired"), psim$patients_paired[i], "paired_similarity.csv", "patients", psim$classification[i], psim$group[i])
+    for (k in c("median_within_patient", "median_between_patient"))
+      add(paste0(key, "|", k), round(psim[[k]][i], 4), "paired_similarity.csv", "Bray-Curtis dissimilarity",
+          psim$classification[i], psim$group[i])
+    if (!is.na(psim$p[i])) add(paste0(key, "|p"), signif(psim$p[i], 4), "paired_similarity.csv", "Wilcoxon p",
+                               psim$classification[i], psim$group[i])
+  }
   th <- project$decontam$thresholds
   for (i in seq_len(NROW(th))) {
     k <- sprintf("decontam|%s|%s|%s|%s", th$classification[i], th$method[i], th$level[i], th$threshold[i])
@@ -180,6 +200,8 @@ cs_write <- function(project, dir) {
   .wcsv(project$robust$cross, dir, "cross_platform.csv")
   .wcsv(project$confound$variance, dir, "variance_explained.csv")
   .wcsv(project$confound$per_patient, dir, "per_patient.csv")
+  .wcsv(project$confound$paired, dir, "paired.csv")
+  .wcsv(project$confound$paired_similarity, dir, "paired_similarity.csv")
   .wcsv(project$confound$site, dir, "site_gradient.csv")
   # standard-format inputs for the independent verification
   st <- file.path(dir, "standard")

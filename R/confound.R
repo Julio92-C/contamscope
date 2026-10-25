@@ -29,6 +29,59 @@
     batch_concentrated = isTRUE(tb_sig - tb_lib >= 0.4), stringsAsFactors = FALSE)
 }
 
+.bray <- function(u, v) { d <- sum(abs(u - v)); t <- sum(u + v); if (t > 0) d / t else NA_real_ }
+
+# A paired cohort gives each patient a library on both sides of the comparison. Contrasting the
+# groups as wholes throws that away and lets the result follow whichever patients fell into each
+# group; within each patient it cannot. Counts, not a verdict: the threshold is the reader's.
+.paired_check <- function(st, smi, s, cfg) {
+  a <- smi$libs; grp <- smi$grp; ref <- cfg$groups[1]
+  if (identical(as.character(st$group), as.character(ref))) return(NULL)
+  pat <- s$patient[match(a, s$sample_code)]
+  x <- if (st$genus %in% rownames(smi$rel)) smi$rel[st$genus, ] else stats::setNames(rep(0, length(a)), a)
+  val <- function(p, gg) {
+    w <- grp %in% gg & pat %in% p & !is.na(pat)
+    if (!any(w)) return(NA_real_)
+    if (st$type == "subset") mean(x[w] > cfg$high_load) else mean(x[w])
+  }
+  both <- sort(intersect(unique(pat[grp %in% st$group & !is.na(pat)]), unique(pat[grp %in% ref & !is.na(pat)])))
+  if (!length(both)) return(NULL)
+  vg <- vapply(both, val, 0, gg = st$group); vr <- vapply(both, val, 0, gg = ref)
+  ok <- is.finite(vg) & is.finite(vr); vg <- vg[ok]; vr <- vr[ok]
+  if (!length(vg)) return(NULL)
+  higher <- sum(vg > vr); lower <- sum(vg < vr)
+  data.frame(statement = st$statement, type = st$type, genus = st$genus, group = st$group, reference = ref,
+    patients_paired = length(vg), patients_higher = higher, patients_lower = lower,
+    patients_tied = sum(vg == vr),
+    patients_meeting_fold = sum(vg > 0 & vg >= cfg$fold_change * pmax(vr, 1e-9)),
+    p_sign = if (higher + lower > 0) stats::binom.test(higher, higher + lower, 0.5)$p.value else NA_real_,
+    direction_consistent = higher > lower, stringsAsFactors = FALSE)
+}
+
+# Is a patient's own pair more alike than two different patients' samples? If not, the sample types
+# differ more than the people do, and pairing buys nothing.
+.paired_similarity <- function(smi, s, cfg) {
+  a <- smi$libs; grp <- smi$grp; ref <- cfg$groups[1]
+  pat <- s$patient[match(a, s$sample_code)]
+  rows <- list()
+  for (g in setdiff(cfg$groups, ref)) {
+    both <- sort(intersect(unique(pat[grp %in% g & !is.na(pat)]), unique(pat[grp %in% ref & !is.na(pat)])))
+    if (length(both) < 3) next
+    prof <- function(p, gg) rowMeans(smi$rel[, a[grp %in% gg & pat %in% p], drop = FALSE])
+    A <- vapply(both, prof, numeric(nrow(smi$rel)), gg = g)
+    B <- vapply(both, prof, numeric(nrow(smi$rel)), gg = ref)
+    ii <- seq_along(both)
+    within <- vapply(ii, function(i) .bray(A[, i], B[, i]), 0)
+    between <- unlist(lapply(ii, function(i) vapply(setdiff(ii, i), function(j) .bray(A[, i], B[, j]), 0)))
+    rows[[length(rows) + 1]] <- data.frame(group = g, reference = ref, patients_paired = length(both),
+      median_within_patient = stats::median(within, na.rm = TRUE),
+      median_between_patient = stats::median(between, na.rm = TRUE),
+      p = tryCatch(suppressWarnings(stats::wilcox.test(within, between)$p.value), error = function(e) NA_real_),
+      stringsAsFactors = FALSE)
+  }
+  if (length(rows)) do.call(rbind, rows) else NULL
+}
+
 cs_confound <- function(project, permutations = 999) {
   .need(project, "summary", "cs_confound", "cs_summary")
   .need(project, "robust", "cs_confound", "cs_robust")
@@ -62,11 +115,18 @@ cs_confound <- function(project, permutations = 999) {
   }
   grid <- project$robust$grid
   sts <- grid[grid$type %in% c("fold", "subset"), c("statement", "type", "genus", "group"), drop = FALSE]
-  pp <- list()
+  pp <- list(); pr <- list()
   for (i in seq_len(nrow(sts))) for (id in names(project$summary)) {
     r <- .patient_check(as.list(sts[i, ]), project$summary[[id]], s, cfg)
     r$classification <- id
     pp[[length(pp) + 1]] <- r
+    q <- .paired_check(as.list(sts[i, ]), project$summary[[id]], s, cfg)
+    if (!is.null(q)) { q$classification <- id; pr[[length(pr) + 1]] <- q }
+  }
+  ps <- list()
+  for (id in names(project$summary)) {
+    q <- .paired_similarity(project$summary[[id]], s, cfg)
+    if (!is.null(q)) { q$classification <- id; ps[[length(ps) + 1]] <- q }
   }
   site <- NULL
   if (!is.null(cfg$site$proximal) && !all(is.na(s$site)) && !is.null(project$decontam)) {
@@ -92,7 +152,14 @@ cs_confound <- function(project, permutations = 999) {
   per_patient <- if (length(pp)) do.call(rbind, pp) else NULL
   if (!is.null(per_patient)) per_patient <- per_patient[, c("statement", "type", "genus", "group", "classification",
                                                             setdiff(names(per_patient), c("statement", "type", "genus", "group", "classification")))]
+  paired <- if (length(pr)) do.call(rbind, pr) else NULL
+  if (!is.null(paired)) paired <- paired[, c("statement", "type", "genus", "group", "reference", "classification",
+                                             setdiff(names(paired), c("statement", "type", "genus", "group",
+                                                                      "reference", "classification")))]
+  paired_similarity <- if (length(ps)) do.call(rbind, ps) else NULL
+  if (is.null(paired)) notes <- c(notes, "no paired contrast: no patient has libraries in both a group and the reference group")
   project$confound <- list(variance = if (length(var_rows)) do.call(rbind, var_rows) else NULL,
-                           per_patient = per_patient, site = site, notes = notes)
+                           per_patient = per_patient, paired = paired,
+                           paired_similarity = paired_similarity, site = site, notes = notes)
   project
 }

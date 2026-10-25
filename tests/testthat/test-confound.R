@@ -1,3 +1,25 @@
+test_that("the paired contrast counts patients on both sides and never invents a verdict", {
+  pd <- toy_project("confound")$confound$paired
+  skip_if(is.null(pd), "no toy patient has libraries in both a group and the reference group")
+  expect_true(all(c("patients_paired", "patients_higher", "patients_lower", "patients_tied",
+                    "patients_meeting_fold", "p_sign", "direction_consistent", "reference") %in% names(pd)))
+  # the reference side is the first configured group, never the statement's own group
+  expect_true(all(pd$reference != pd$group))
+  # higher + lower + tied must account for every paired patient, or one has been dropped silently
+  expect_equal(pd$patients_higher + pd$patients_lower + pd$patients_tied, pd$patients_paired)
+  expect_true(all(pd$patients_meeting_fold <= pd$patients_paired))
+  expect_true(all(pd$patients_paired > 0))
+  expect_equal(pd$direction_consistent, pd$patients_higher > pd$patients_lower)
+  expect_true(all(is.na(pd$p_sign) | (pd$p_sign >= 0 & pd$p_sign <= 1)))
+  ps <- toy_project("confound")$confound$paired_similarity
+  if (!is.null(ps)) {
+    expect_true(all(ps$patients_paired >= 3))
+    # Bray-Curtis is bounded; an unbounded value means the profiles were not relative abundances
+    for (k in c("median_within_patient", "median_between_patient"))
+      expect_true(all(is.na(ps[[k]]) | (ps[[k]] >= 0 & ps[[k]] <= 1)), info = k)
+  }
+})
+
 test_that("planted truth (c): the one-patient Haemophilus signal is patient-clustered", {
   pp <- toy_project("confound")$confound$per_patient
   h <- pp[pp$type == "subset" & pp$genus == "Haemophilus" & pp$classification == "short_A_R1", ]
