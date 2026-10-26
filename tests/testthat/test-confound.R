@@ -20,12 +20,18 @@ test_that("the paired contrast counts patients on both sides and never invents a
   }
 })
 
-test_that("planted truth (c): the one-patient Haemophilus signal is patient-clustered", {
-  pp <- toy_project("confound")$confound$per_patient
-  h <- pp[pp$type == "subset" & pp$genus == "Haemophilus" & pp$classification == "short_A_R1", ]
-  expect_false(h$holds_per_patient)
-  expect_true(h$patient_clustered)
-  expect_equal(h$top_patient, "P01")
+test_that("planted truth (c): the one-patient Haemophilus signal never becomes a statement", {
+  p <- toy_project("confound")
+  pp <- p$confound$per_patient
+  # P01 gave 8 of High's 24 libraries and is the only patient over the load cut, so counting
+  # libraries makes a third of the group look affected. Counting patients makes it 1 of 17, under the
+  # floor, and no statement is generated - so there is no per-patient row to catch either.
+  expect_equal(nrow(pp[pp$type == "subset" & pp$genus == "Haemophilus", ]), 0)
+  smi <- p$summary$short_A_R1
+  hi <- smi$libs[smi$grp == "High"]
+  expect_gte(mean(smi$rel["Haemophilus", hi] > p$config$high_load), 0.1)
+  bg <- smi$by_group
+  expect_lt(bg$high_load_share[bg$group == "High" & bg$genus == "Haemophilus"], 0.1)
 })
 
 test_that("planted truth (d): the B4 Escherichia signal is batch-concentrated, not patient-clustered", {
@@ -44,6 +50,23 @@ test_that("variance explained and the site gradient are reported", {
   expect_true(all(c("proximal_mean", "distal_mean", "p") %in% names(cf$site)))
 })
 
+test_that("the variance screen permutes inside patients, or over them, or not at all", {
+  p <- toy_project("confound")
+  v <- p$confound$variance[p$confound$variance$classification == "short_A_R1", ]
+  sch <- stats::setNames(v$permutation, v$variable)
+  # sample type and batch change inside a patient, so they are permuted within each one: that is the
+  # paired test, and the only one a repeated-sampling cohort licenses
+  expect_equal(unname(sch[c("group", "batch")]), c("within patient", "within patient"))
+  # sex and smoking are properties of the person, so no permutation inside a patient can change them;
+  # the patient becomes the observation and n drops to the patient count
+  expect_equal(unname(sch[c("sex", "smoking")]), c("patient means", "patient means"))
+  expect_equal(unique(v$n[v$variable %in% c("sex", "smoking")]), unique(v$patients))
+  expect_true(all(v$n[v$permutation == "within patient"] > v$patients[v$permutation == "within patient"]))
+  # patient identity is the thing being tested, so restricting by it would test nothing
+  expect_equal(unname(sch["patient"]), "unrestricted")
+  expect_true(all(v$p >= 0 & v$p <= 1))
+})
+
 test_that("site arms only include libraries with a known site", {
   p <- toy_project("robust")
   prox <- unlist(p$config$site$proximal)
@@ -59,10 +82,10 @@ test_that("site arms only include libraries with a known site", {
 })
 
 test_that("top patient/batch shares use only libraries with a known patient/batch", {
-  p0 <- toy_project("robust"); id <- "short_A_R1"
+  p0 <- toy_project("robust"); id <- "short_A_R1"; gn <- "Escherichia"
   expected <- function(p, key) {
     smi <- p$summary[[id]]; ing <- smi$grp %in% "High"
-    x <- smi$rel["Haemophilus", ][ing]; lib <- smi$libs[ing]
+    x <- smi$rel[gn, ][ing]; lib <- smi$libs[ing]
     sig <- ifelse(x > p$config$high_load, x, 0)
     k <- p$samples[[key]][match(lib, p$samples$sample_code)]
     ok <- !is.na(k)
@@ -72,19 +95,23 @@ test_that("top patient/batch shares use only libraries with a known patient/batc
   }
   get <- function(p) {
     pp <- cs_confound(p, permutations = 9)$confound$per_patient
-    pp[pp$type == "subset" & pp$genus == "Haemophilus" & pp$classification == id, ]
+    pp[pp$type == "subset" & pp$genus == gn & pp$classification == id, ]
   }
-  # patient: three of P01's signal libraries lose their patient
-  p <- p0; p$samples$patient[p$samples$sample_code %in% c("P01_H_1", "P01_H_2", "P01_H_3")] <- NA
+  # the signal libraries of planted truth (d): B4, several patients
+  smi0 <- p0$summary[[id]]
+  sig_libs <- smi0$libs[smi0$grp %in% "High" & smi0$rel[gn, ] > p0$config$high_load]
+  expect_gt(length(sig_libs), 3)
+  # patient: two signal libraries lose their patient, so they must leave the denominator too
+  p <- p0; p$samples$patient[p$samples$sample_code %in% sig_libs[1:2]] <- NA
   e <- expected(p, "patient"); h <- get(p)
   expect_lt(e$signal, 1 + 1e-12)
-  expect_gt(abs(e$naive - e$signal), 0.1)           # the pre-fix denominator would differ
+  expect_gt(abs(e$naive - e$signal), 0.05)          # the pre-fix denominator would differ
   expect_equal(h$top_patient, e$top)
   expect_equal(h$top_patient_share, e$signal, tolerance = 1e-9)
-  # batch: three signal libraries (all in B3) lose their batch
-  p <- p0; p$samples$batch[p$samples$sample_code %in% c("P01_H_1", "P01_H_4", "P01_H_7")] <- NA
+  # batch: the same two libraries lose their batch instead
+  p <- p0; p$samples$batch[p$samples$sample_code %in% sig_libs[1:2]] <- NA
   e <- expected(p, "batch"); h <- get(p)
-  expect_gt(abs(e$naive - e$signal), 0.1)
+  expect_gt(abs(e$naive - e$signal), 0.05)
   expect_equal(h$top_batch, e$top)
   expect_equal(h$top_batch_signal_share, e$signal, tolerance = 1e-9)
   expect_equal(h$top_batch_library_share, e$lib, tolerance = 1e-9)

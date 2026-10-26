@@ -23,21 +23,31 @@ cs_decontam <- function(project, thresholds = c(0.01, 0.1, 0.5)) {
       rk <- cs_rank(inp$table, lv, inp$libs)
       tis <- intersect(fo$sample_libs, colnames(rk))
       share <- rowSums(rk[, tis, drop = FALSE]) / max(sum(rk[, tis]), 1)
+      # every method at every threshold, counted both ways: one column per library, one per patient.
+      # The gap between the two units is the pseudoreplication, so both rows are always written.
       for (me in methods) {
         f_ <- fl[[me]][fl[[me]]$level == lv, , drop = FALSE]
-        for (th in sort(unique(c(thresholds, inp$threshold)))) {
-          hit <- f_$taxon[!is.na(f_$p) & f_$p < th]
-          th_rows[[length(th_rows) + 1]] <- data.frame(classification = id, method = me, level = lv, threshold = th,
-            flagged = length(hit), sample_read_pct = 100 * sum(share[hit]), stringsAsFactors = FALSE)
+        for (un in .DECONTAM_UNITS) {
+          pv <- if (un == "patient") f_$p_patient else f_$p
+          if (is.null(pv) || all(is.na(pv))) next
+          for (th in sort(unique(c(thresholds, inp$threshold)))) {
+            hit <- f_$taxon[!is.na(pv) & pv < th]
+            th_rows[[length(th_rows) + 1]] <- data.frame(classification = id, method = me, unit = un,
+              level = lv, threshold = th, flagged = length(hit),
+              sample_read_pct = 100 * sum(share[hit]), stringsAsFactors = FALSE)
+          }
         }
       }
       pl <- prev[prev$level == lv, , drop = FALSE]
       cb <- if (is.null(comb)) NULL else comb[comb$level == lv, , drop = FALSE]
       rel_t <- cs_rel(rk[, !is_c, drop = FALSE])
       sc_rows[[length(sc_rows) + 1]] <- data.frame(classification = id, level = lv, taxon = pl$taxon,
-        p_prevalence = pl$p_prevalence,
+        p_prevalence = pl$p_prevalence, p_prevalence_patient = pl$p_prevalence_patient,
         p_frequency = if (is.null(cb)) NA_real_ else cb$p_frequency[match(pl$taxon, cb$taxon)],
         p_combined = if (is.null(cb)) NA_real_ else cb$p[match(pl$taxon, cb$taxon)],
+        p_combined_patient = if (is.null(cb)) NA_real_ else cb$p_patient[match(pl$taxon, cb$taxon)],
+        prev_sample = pl$prev_sample, prev_sample_patients = pl$prev_sample_patients,
+        prev_control = pl$prev_control, prev_control_patients = pl$prev_control_patients,
         rho_dna_conc_raw = .spearman(rel_t[pl$taxon, , drop = FALSE], conc[!is_c]), stringsAsFactors = FALSE)
     }
     a <- fo$analysis_libs

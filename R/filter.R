@@ -13,8 +13,31 @@
   decontam::isContaminant(lib_by_taxon, ...)$p[seq_len(nrow(counts))]
 }
 
-cs_decontam_flags <- function(mat, is_control, conc = NULL, method = c("prevalence", "combined"), threshold = 0.1) {
-  method <- match.arg(method)
+# One column per patient (its libraries summed) and one per control, which has no patient. The
+# prevalence test counts columns, so on its own it answers "in how many libraries?" when the question
+# is "in how many people?" - and a patient who gave 14 libraries then weighs 14 times.
+.collapse_patients <- function(mat, patient, is_control) {
+  lib <- colnames(mat)
+  key <- ifelse(is_control, paste0(".ctrl:", lib),
+                ifelse(is.na(patient), paste0(".lib:", lib), paste0("p:", patient)))
+  u <- unique(key)
+  out <- vapply(u, function(k) rowSums(mat[, key == k, drop = FALSE]), numeric(nrow(mat)))
+  if (!is.matrix(out)) out <- matrix(out, nrow = nrow(mat))
+  dimnames(out) <- list(rownames(mat), u)
+  list(mat = out, is_control = startsWith(u, ".ctrl:"))
+}
+
+.fisher2 <- function(a, b) ifelse(is.na(b), a, ifelse(is.na(a), b,
+                                  stats::pchisq(-2 * log(a * b), df = 4, lower.tail = FALSE)))
+
+# decontam on a taxa x libraries matrix. Prevalence uses every library; frequency uses the sample
+# libraries with a DNA concentration; "combined" joins the two p-values with Fisher's method.
+# Prevalence is also run over patient-collapsed columns, so both units are always reported; `unit`
+# decides which one `contaminant` follows. Frequency stays per library - it regresses on each
+# library's DNA concentration, which is a property of the library, not a count of anything.
+cs_decontam_flags <- function(mat, is_control, conc = NULL, method = c("prevalence", "combined"),
+                              threshold = 0.1, patient = NULL, unit = c("library", "patient")) {
+  method <- match.arg(method); unit <- match.arg(unit)
   keep <- rowSums(mat) > 0
   mat <- mat[keep, , drop = FALSE]
   p_prev <- suppressWarnings(.is_contaminant(mat, neg = is_control, method = "prevalence",
@@ -28,12 +51,28 @@ cs_decontam_flags <- function(mat, is_control, conc = NULL, method = c("prevalen
     if (any(ok)) p_freq[ok] <- suppressWarnings(.is_contaminant(sub[ok, , drop = FALSE], conc = conc[use],
                                                                     method = "frequency", threshold = threshold))
   }
-  p <- ifelse(is.na(p_freq), p_prev, ifelse(is.na(p_prev), p_freq,
-              stats::pchisq(-2 * log(p_prev * p_freq), df = 4, lower.tail = FALSE)))
-  data.frame(taxon = rownames(mat), p_prevalence = p_prev, p_frequency = p_freq, p = p,
-             contaminant = !is.na(p) & p < threshold,
+  p_prev_pat <- rep(NA_real_, nrow(mat))
+  prev_cp <- rep(NA_integer_, nrow(mat)); prev_sp <- rep(NA_integer_, nrow(mat))
+  if (!is.null(patient) && nrow(mat)) {
+    cp <- .collapse_patients(mat, patient, is_control)
+    # the collapsed table must keep both arms, and two sample columns is the least decontam can use
+    if (any(cp$is_control) && sum(!cp$is_control) >= 2) {
+      ok <- rowSums(cp$mat) > 0
+      if (any(ok)) p_prev_pat[ok] <- suppressWarnings(.is_contaminant(cp$mat[ok, , drop = FALSE],
+        neg = cp$is_control, method = "prevalence", threshold = threshold))
+      prev_cp <- rowSums(cp$mat[, cp$is_control, drop = FALSE] > 0)
+      prev_sp <- rowSums(cp$mat[, !cp$is_control, drop = FALSE] > 0)
+    }
+  }
+  p <- .fisher2(p_prev, p_freq)
+  p_patient <- .fisher2(p_prev_pat, p_freq)
+  used <- if (unit == "patient" && any(!is.na(p_patient))) p_patient else p
+  data.frame(taxon = rownames(mat), p_prevalence = p_prev, p_prevalence_patient = p_prev_pat,
+             p_frequency = p_freq, p = p, p_patient = p_patient, unit = rep(unit, nrow(mat)),
+             contaminant = !is.na(used) & used < threshold,
              prev_control = rowSums(mat[, is_control, drop = FALSE] > 0),
-             prev_sample = rowSums(mat[, !is_control, drop = FALSE] > 0), stringsAsFactors = FALSE)
+             prev_sample = rowSums(mat[, !is_control, drop = FALSE] > 0),
+             prev_control_patients = prev_cp, prev_sample_patients = prev_sp, stringsAsFactors = FALSE)
 }
 
 # Scores every configured level of a decontam input (the table and libraries the filter scores) with one method
@@ -42,7 +81,8 @@ cs_decontam_flags <- function(mat, is_control, conc = NULL, method = c("prevalen
   for (lv in inp$levels) {
     rk <- cs_rank(inp$table, lv, inp$libs)
     if (nrow(rk) == 0) next
-    fl <- cs_decontam_flags(rk, inp$is_control, inp$conc, method, inp$threshold)
+    fl <- cs_decontam_flags(rk, inp$is_control, inp$conc, method, inp$threshold,
+                            patient = inp$patient, unit = inp$unit %||% "library")
     fl$level <- lv
     out[[lv]] <- fl
   }
@@ -65,12 +105,13 @@ cs_decontam_flags <- function(mat, is_control, conc = NULL, method = c("prevalen
   dlibs <- if (identical(dc$libraries, "all")) libs else c(sample_libs, ctrl)
   is_c <- s$is_control[match(dlibs, s$sample_code)]
   conc <- s$dna_conc[match(dlibs, s$sample_code)]
+  pat <- s$patient[match(dlibs, s$sample_code)]
   method <- dc$method
   if (method == "auto") method <- if (.can_combine(conc, is_c)) "combined" else "prevalence"
   flags <- NULL; removed <- character(0)
   # what decontam scores: the table after the read minimum and removed genera, on the decontam libraries
   inp <- list(table = rm_genera(min_taxon(prok(tab))), libs = dlibs, is_control = is_c, conc = conc,
-              levels = dc$levels, threshold = dc$threshold)
+              patient = pat, unit = dc$unit %||% "library", levels = dc$levels, threshold = dc$threshold)
   if (method == "precomputed") {
     dec <- attr(tab, "decontaminated")
     if (is.null(dec)) stop(id, ": decontam method 'precomputed' needs a decontaminated table (adapter option decontaminated: true)", call. = FALSE)

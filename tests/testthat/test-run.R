@@ -11,8 +11,9 @@ test_that("cs_run writes every output and a findings file whose numbers match th
   ids <- vapply(fj, `[[`, "", "id")
   v <- function(id) fj[[match(id, ids)]]$value
   expect_equal(v("short_A_R1|High|libraries"), 24)
+  expect_equal(v("short_A_R1|High|patients"), 17)
   expect_equal(v("short_A_R1|core"), nrow(p$summary$short_A_R1$core))
-  expect_true("robust|more High than Normal libraries carry > 10% Haemophilus" %in% ids)
+  expect_true("robust|more High than Normal patients average > 10% Escherichia" %in% ids)
   expect_equal(sum(unlist(lapply(fj[grepl("^short_A_R1[|]steps[|]", ids)], `[[`, "value"))), 100, tolerance = 1e-3)
 })
 

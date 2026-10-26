@@ -59,7 +59,8 @@ cs_findings <- function(project) {
     rs <- smi$resampling
     for (j in seq_len(NROW(rs))) {
       k <- sprintf("resampling|%s|%s", id, rs$group[j])
-      add(paste0(k, "|n"), rs$n[j], "resampling.csv", "libraries drawn", id, rs$group[j])
+      add(paste0(k, "|n"), rs$n[j], "resampling.csv", "patients drawn", id, rs$group[j])
+      if (!is.null(rs$unit)) add(paste0(k, "|unit"), rs$unit[j], "resampling.csv", "resampling unit", id, rs$group[j])
       for (cc in c("top_share", "lo", "hi"))
         add(paste0(k, "|", cc), round(rs[[cc]][j], 4), "resampling.csv", "share of reads", id, rs$group[j])
     }
@@ -74,13 +75,27 @@ cs_findings <- function(project) {
     # which taxa decontam actually removed, and how many of them carry no prevalence information
     fl <- project$filtered[[id]]$flags
     if (!is.null(fl) && NROW(fl)) for (lv in unique(as.character(fl$level))) {
-      sel <- fl[as.character(fl$level) == lv & !is.na(fl$contaminant) & fl$contaminant, ]
+      lvl <- fl[as.character(fl$level) == lv, , drop = FALSE]
+      sel <- lvl[!is.na(lvl$contaminant) & lvl$contaminant, ]
       add(sprintf("flags|%s|%s|flagged", id, lv), NROW(sel), "decontam_flags.csv", lv, id)
+      if (!is.null(lvl$unit)) add(sprintf("flags|%s|%s|unit", id, lv), as.character(lvl$unit[1]),
+                                  "decontam_flags.csv", "unit the removal follows", id)
+      # the same test counted by patient instead of by library: the gap is the pseudoreplication
+      for (u in c("library", "patient")) {
+        pv <- if (u == "patient") lvl$p_patient else lvl$p
+        if (is.null(pv) || all(is.na(pv))) next
+        add(sprintf("flags|%s|%s|%s_unit_flagged", id, lv, u),
+            sum(!is.na(pv) & pv < .decontam_cfg(project$config, id)$threshold),
+            "decontam_flags.csv", paste(lv, "flagged counting one column per", u), id)
+      }
       if (NROW(sel)) {
         add(sprintf("flags|%s|%s|taxa", id, lv), paste(sel$taxon, collapse = ", "), "decontam_flags.csv", lv, id)
         if (!is.null(sel$prev_control) && !is.null(sel$prev_sample))
           add(sprintf("flags|%s|%s|singletons", id, lv), sum(sel$prev_control == 1 & sel$prev_sample == 1),
               "decontam_flags.csv", paste(lv, "seen once in one control and one sample"), id)
+        if (!is.null(sel$prev_sample_patients) && any(!is.na(sel$prev_sample_patients)))
+          add(sprintf("flags|%s|%s|one_patient_only", id, lv), sum(sel$prev_sample_patients == 1, na.rm = TRUE),
+              "decontam_flags.csv", paste(lv, "found in only one patient"), id)
       }
     }
   }
@@ -126,7 +141,10 @@ cs_findings <- function(project) {
   }
   th <- project$decontam$thresholds
   for (i in seq_len(NROW(th))) {
-    k <- sprintf("decontam|%s|%s|%s|%s", th$classification[i], th$method[i], th$level[i], th$threshold[i])
+    # the unit belongs in the id: the same method at the same threshold flags a different number of
+    # taxa depending on whether the prevalence test counted libraries or patients
+    k <- sprintf("decontam|%s|%s|%s|%s|%s", th$classification[i], th$method[i],
+                 th$unit[i] %||% "library", th$level[i], th$threshold[i])
     add(paste0(k, "|flagged"), th$flagged[i], "decontam_thresholds.csv",
         if (identical(th$level[i], "species")) "species" else "genera", th$classification[i])
     # the read share the flagged taxa carry: a count alone cannot say whether a threshold is mild or drastic
@@ -163,7 +181,15 @@ cs_findings <- function(project) {
     k <- sprintf("variance|%s|%s", vr$classification[i], vr$variable[i])
     add(paste0(k, "|r2"), round(vr$r2[i], 4), "variance_explained.csv", "share of genus-composition variance", vr$classification[i])
     add(paste0(k, "|p"), vr$p[i], "variance_explained.csv", "permutation p", vr$classification[i])
-    add(paste0(k, "|n"), vr$n[i], "variance_explained.csv", "libraries", vr$classification[i])
+    # n counts whatever the screen treated as one observation, which the scheme decides
+    add(paste0(k, "|n"), vr$n[i], "variance_explained.csv",
+        if (identical(vr$permutation[i], "patient means")) "patients" else "libraries", vr$classification[i])
+    # a p from an unstratified permutation means something different from one restricted to patients,
+    # so the scheme has to be quotable beside it
+    if (!is.null(vr$permutation)) add(paste0(k, "|permutation"), vr$permutation[i], "variance_explained.csv",
+                                      "permutation scheme", vr$classification[i])
+    if (!is.null(vr$patients)) add(paste0(k, "|patients"), vr$patients[i], "variance_explained.csv",
+                                   "patients", vr$classification[i])
   }
   # run settings, so the report text can quote them as tokens too (source "config": inputs, not results)
   cfg <- project$config
@@ -171,8 +197,9 @@ cs_findings <- function(project) {
   for (k in c("min_reads_taxon", "min_lib_reads")) if (!is.null(cfg$filter[[k]])) add(sprintf("config|%s", k), cfg$filter[[k]], "config", "setting")
   for (id in names(project$filtered)) {
     add(sprintf("config|decontam|%s|method", id), project$filtered[[id]]$method, "config", "setting", id)
-    thr <- .decontam_cfg(cfg, id)$threshold
-    if (!is.null(thr)) add(sprintf("config|decontam|%s|threshold", id), thr, "config", "setting", id)
+    dcc <- .decontam_cfg(cfg, id)
+    if (!is.null(dcc$threshold)) add(sprintf("config|decontam|%s|threshold", id), dcc$threshold, "config", "setting", id)
+    if (!is.null(dcc$unit)) add(sprintf("config|decontam|%s|unit", id), dcc$unit, "config", "setting", id)
   }
   out
 }
@@ -221,7 +248,8 @@ cs_write <- function(project, dir) {
   cfg <- project$config
   dec <- lapply(stats::setNames(ids, ids), function(i) {
     d <- .decontam_cfg(cfg, i)
-    list(method = project$filtered[[i]]$method, threshold = d$threshold, levels = I(as.character(d$levels)),
+    list(method = project$filtered[[i]]$method, threshold = d$threshold, unit = d$unit,
+         levels = I(as.character(d$levels)),
          libraries = if (is.null(d$libraries)) NULL else I(as.character(unlist(d$libraries))))
   })
   jsonlite::write_json(list(groups = I(as.character(unlist(cfg$groups))), min_reads_taxon = f$min_reads_taxon,

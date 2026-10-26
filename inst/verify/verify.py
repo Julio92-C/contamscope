@@ -2,9 +2,11 @@
 
 Reads <out_dir>/standard (raw tables in the standard format, the sample sheet, the filter settings and the decontam
 removals) and <out_dir>/findings.json. It re-applies the filter and recomputes, for every classification and group:
-libraries, genera, median reads, top genus and its abundance, the core, the genera shared by all groups but the
-last, the high-load shares, and every read-accounting step as a share of sample reads (and that the reported steps
-add up to 100%). It does not recompute decontam scores, the robustness verdicts or the per-patient checks.
+libraries, patients, genera, median reads, top genus and its abundance, the core, the genera shared by all groups
+but the last, the high-load shares, and every read-accounting step as a share of sample reads (and that the
+reported steps add up to 100%). Composition is computed per patient, not per library: each patient's libraries are
+averaged into one profile first, so a patient who gave nine libraries does not weigh nine times. It does not
+recompute decontam scores, the robustness verdicts or the per-patient checks.
 Writes verify_results.csv; exit code 1 on any failure.
 Usage: python verify.py <out_dir>
 """
@@ -20,7 +22,20 @@ P = json.loads((std / "params.json").read_text(encoding="utf-8"))
 F = {f["id"]: f for f in json.loads((out / "findings.json").read_text(encoding="utf-8"))}
 S = pd.read_csv(std / "samples.tsv", sep="\t", dtype=str, keep_default_na=False)
 GROUP = {r.sample_code: r.group for r in S.itertuples() if r.group != ""}
+PATIENT = {r.sample_code: r.patient for r in S.itertuples()}
 rows = []
+
+
+def pat_key(lib):
+    """The column a library collapses into: its patient, or itself when the patient is unknown."""
+    p = PATIENT.get(lib, "")
+    return f"p:{p}" if p != "" else f".lib:{lib}"
+
+
+def by_patient(rel, cols):
+    """One column per patient, holding the mean of that patient's libraries."""
+    sub = rel.reindex(columns=cols)
+    return sub.T.groupby([pat_key(c) for c in cols], sort=True).mean().T
 
 
 def check(fid, mine, tol=1e-6):
@@ -113,6 +128,7 @@ for cid, method in P["methods"].items():
     for grp in P["groups"]:
         gl = [x for x in libs if GROUP[x] == grp]
         check(f"{cid}|{grp}|libraries", len(gl))
+        check(f"{cid}|{grp}|patients", len({PATIENT[x] for x in gl if PATIENT.get(x, "") != ""}))
         present = set(gen.index[(gen[gl] > 0).any(axis=1)]) if gl else set()
         sets[grp] = present
         check(f"{cid}|{grp}|genera", len(present))
@@ -124,13 +140,15 @@ for cid, method in P["methods"].items():
             for suffix in ("top_genus", "top_genus_pct"):
                 check(f"{cid}|{grp}|{suffix}", "")
             continue
-        mean = rel[gl].mean(axis=1).sort_values(ascending=False, kind="mergesort")
+        # collapse to one column per patient before averaging, so the group mean is a mean over people
+        pm = by_patient(rel, gl)
+        mean = pm.mean(axis=1).sort_values(ascending=False, kind="mergesort")
         check(f"{cid}|{grp}|top_genus", mean.index[0])
         check(f"{cid}|{grp}|top_genus_pct", round(100 * float(mean.iloc[0]), 4), 1e-3)
         prefix = f"{cid}|{grp}|high_load_share|"
         for fid in [k for k in F if k.startswith(prefix)]:
             genus = fid[len(prefix):]
-            share = float((rel.loc[genus, gl] > P["high_load"]).mean()) if genus in rel.index else 0.0
+            share = float((pm.loc[genus] > P["high_load"]).mean()) if genus in pm.index else 0.0
             check(fid, round(share, 4), 1e-3)
     check(f"{cid}|core", len(set.intersection(*sets.values())))
     check(f"{cid}|shared_all_but_last", len(set.intersection(*[sets[x] for x in P["groups"][:-1]])))

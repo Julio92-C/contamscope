@@ -34,6 +34,24 @@
   as.data.frame(out, stringsAsFactors = FALSE)
 }
 
+# One column per patient, holding that patient's libraries reduced to a single profile. A library
+# whose patient is unknown becomes its own column, so it still counts once instead of being dropped.
+# Reducing within the patient first is what stops the most-sequenced people from carrying a group
+# mean: a cohort of 137 libraries from 32 patients can hold 42% of its libraries in five patients.
+.pat_key <- function(libs, pat) ifelse(is.na(pat), paste0(".lib:", libs), paste0("p:", pat))
+
+.by_patient <- function(m, libs, pat, how = c("mean", "sum")) {
+  how <- match.arg(how)
+  f <- if (how == "mean") rowMeans else rowSums
+  if (!length(libs) || !nrow(m)) return(m[, integer(0), drop = FALSE])
+  key <- .pat_key(libs, pat)
+  u <- unique(key)
+  out <- vapply(u, function(k) f(m[, libs[key == k], drop = FALSE]), numeric(nrow(m)))
+  if (!is.matrix(out)) out <- matrix(out, nrow = nrow(m))
+  dimnames(out) <- list(rownames(m), u)
+  out
+}
+
 # Stop plainly when a stage runs before the stage it depends on
 .need <- function(project, what, fn, stage) if (is.null(project[[what]])) stop(fn, " needs ", stage, " first", call. = FALSE)
 

@@ -1,7 +1,8 @@
 .cs_defaults <- function() list(
   columns = list(), groups = character(0), comparisons = list(), variables = character(0), site = NULL,
   filter = list(min_reads_taxon = 10, min_lib_reads = 70, remove_genera = character(0),
-                decontam = list(method = "auto", threshold = 0.1, levels = "genus", libraries = "groups")),
+                decontam = list(method = "auto", threshold = 0.1, levels = "genus", libraries = "groups",
+                                unit = "library")),
   enrichment_fold = 5, top_n = 10, high_load = 0.1, fold_change = 2, seed = 1,
   out_dir = "results/contamscope", verify = list(),
   labels = list(sample = "sample", samples = "samples", control = "control", controls = "controls"),
@@ -9,6 +10,9 @@
 
 .COMPARISON_KEYS <- c("id", "column", "levels", "subset_group", "matched_normal")
 .DECONTAM_METHODS <- c("auto", "prevalence", "combined", "precomputed", "none")
+# Which column the prevalence test counts: one per library, or one per patient. Both are always
+# reported; this picks the one the removal follows.
+.DECONTAM_UNITS <- c("library", "patient")
 
 .LABEL_KEYS <- c("sample", "samples", "control", "controls")
 
@@ -89,6 +93,10 @@ cs_path <- function(cfg, p) {
     stop("cs_config: decontam level ", paste0("'", bad, "'", collapse = ", "), " for ", id,
          " is not supported; use genus and/or species")
   if (!length(d$levels)) stop("cs_config: decontam levels for ", id, " are empty; use genus and/or species")
+  d$unit <- as.character(d$unit %||% "library")
+  if (length(d$unit) != 1 || !d$unit %in% .DECONTAM_UNITS)
+    stop("cs_config: decontam unit '", paste(d$unit, collapse = ", "), "' for ", id,
+         " is not one of ", paste(.DECONTAM_UNITS, collapse = ", "))
   d
 }
 

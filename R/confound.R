@@ -82,6 +82,23 @@
   if (length(rows)) do.call(rbind, rows) else NULL
 }
 
+# A library from a patient who gave several is not an independent observation, so the test has to
+# respect the patient. Three cases:
+#   "within patient"  the variable changes inside a patient (sample type, run) - permute it inside
+#                     each patient, which is the paired test;
+#   "patient means"   the variable is a property of the patient (sex, a diagnosis) - no permutation
+#                     inside a patient can change it, so the patient becomes the observation and its
+#                     libraries are averaged into one profile;
+#   "unrestricted"    patient identity itself, which is the thing being tested.
+# Permuting libraries freely, as an unstratified call does, borrows power from replicates and returns
+# a p that is too small. (permute's own whole-plot permutation is not an option here: it requires
+# every plot to hold the same number of observations, and a clinical cohort never does.)
+.perm_scheme <- function(v, key, variable) {
+  if (identical(variable, "patient") || length(unique(key)) < 3) return("unrestricted")
+  if (sum(vapply(split(v, key), function(z) length(unique(z)) > 1, TRUE)) >= 2) return("within patient")
+  "patient means"
+}
+
 cs_confound <- function(project, permutations = 999) {
   .need(project, "summary", "cs_confound", "cs_summary")
   .need(project, "robust", "cs_confound", "cs_robust")
@@ -90,15 +107,37 @@ cs_confound <- function(project, permutations = 999) {
   var_rows <- list(); notes <- character()
   for (id in names(project$summary)) {
     smi <- project$summary[[id]]; a <- smi$libs
+    pat_a <- s$patient[match(a, s$sample_code)]
     D <- as.matrix(vegan::vegdist(t(smi$rel), method = "bray"))
     for (v in vars) {
       val <- s[[v]][match(a, s$sample_code)]
       if (is.factor(val)) val <- as.character(val)
       ok <- !is.na(val)
       if (sum(ok) < 5 || length(unique(val[ok])) < 2) next
-      dat <- data.frame(x = if (is.numeric(val)) val[ok] else factor(val[ok]))
+      key <- .pat_key(a[ok], pat_a[ok])
+      scheme <- .perm_scheme(val[ok], key, v)
+      if (scheme == "patient means") {
+        pm <- .by_patient(smi$rel, a[ok], pat_a[ok])
+        pv_ <- vapply(split(val[ok], key), function(z) z[1], val[ok][1])[colnames(pm)]
+        if (ncol(pm) < 5 || length(unique(pv_)) < 2) {
+          notes <- c(notes, sprintf("%s: variance screen skipped %s (fewer than 5 patients, or one level)", id, v))
+          next
+        }
+        Dx <- vegan::vegdist(t(pm), method = "bray")
+        dat <- data.frame(x = if (is.numeric(pv_)) pv_ else factor(pv_))
+        ctrl <- permutations; n_unit <- ncol(pm)
+      } else {
+        Dx <- stats::as.dist(D[ok, ok])
+        dat <- data.frame(x = if (is.numeric(val)) val[ok] else factor(val[ok]))
+        ctrl <- if (scheme == "within patient") permute::how(blocks = factor(key), nperm = permutations) else permutations
+        n_unit <- sum(ok)
+      }
+      np <- tryCatch(permute::numPerms(n_unit, ctrl), error = function(e) NA_real_)
+      if (is.finite(np) && np < 20)
+        notes <- c(notes, sprintf("%s: %s allows only %s %s permutations, so its p is coarse",
+                                  id, v, format(np), scheme))
       set.seed(cfg$seed)
-      fit <- tryCatch(vegan::adonis2(stats::as.dist(D[ok, ok]) ~ x, data = dat, permutations = permutations),
+      fit <- tryCatch(suppressWarnings(vegan::adonis2(Dx ~ x, data = dat, permutations = ctrl)),
                       error = function(e) {
                         notes <<- c(notes, sprintf("%s: variance screen skipped %s (%s)", id, v, conditionMessage(e)))
                         NULL
@@ -109,8 +148,9 @@ cs_confound <- function(project, permutations = 999) {
         notes <- c(notes, sprintf("%s: variance screen skipped %s (non-finite R2 or p)", id, v))
         next
       }
-      var_rows[[length(var_rows) + 1]] <- data.frame(classification = id, variable = v, n = sum(ok),
-                                                     r2 = r2, p = pv)
+      var_rows[[length(var_rows) + 1]] <- data.frame(classification = id, variable = v, n = n_unit,
+                                                     patients = length(unique(stats::na.omit(pat_a[ok]))),
+                                                     permutation = scheme, r2 = r2, p = pv)
     }
   }
   grid <- project$robust$grid
