@@ -52,7 +52,11 @@ cs_decontam <- function(project, thresholds = c(0.01, 0.1, 0.5)) {
     }
     a <- fo$analysis_libs
     gt <- cs_rel(cs_rank(fo$filt, "genus", a))
-    tm <- rowMeans(gt)
+    # the sample mean averages over patients, as every other composition mean in the run does, so the
+    # class table and the composition tables weigh the cohort the same way. The control mean stays
+    # per control, because a control has no patient, and so does rho, because the DNA concentration
+    # it correlates against is a property of the library.
+    tm <- rowMeans(.by_patient(gt, a, s$patient[match(a, s$sample_code)]))
     gc <- cs_rel(cs_rank(fo$raw, "genus", fo$controls))
     cm <- rowMeans(gc)
     gen <- rownames(gt)

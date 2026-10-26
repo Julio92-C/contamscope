@@ -8,6 +8,15 @@ cs_findings <- function(project) {
   smp <- project$samples
   n_input <- table(as.character(smp$group[!smp$is_control]))
   add("controls", sum(smp$is_control), "standard/samples.tsv", "libraries")
+  # How unevenly the libraries sit across the patients. A report that computes per patient has to be
+  # able to quote the imbalance that makes it necessary, rather than typing it in.
+  lpp <- table(as.character(stats::na.omit(smp$patient[!smp$is_control])))
+  if (length(lpp)) {
+    add("libraries_per_patient|max", max(lpp), "standard/samples.tsv", "libraries")
+    add("libraries_per_patient|median", stats::median(as.integer(lpp)), "standard/samples.tsv", "libraries")
+    add("libraries_per_patient|patients_with_one", sum(lpp == 1), "standard/samples.tsv", "patients")
+    add("libraries_per_patient|patients", length(lpp), "standard/samples.tsv", "patients")
+  }
   for (id in names(project$summary)) {
     smi <- project$summary[[id]]
     for (i in seq_len(nrow(smi$groups))) {
