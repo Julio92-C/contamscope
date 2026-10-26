@@ -1,6 +1,20 @@
 # decontam's combined method needs a positive DNA concentration for at least 3 non-control libraries
 .can_combine <- function(conc, is_control) sum(!is_control & !is.na(conc) & conc > 0) >= 3
 
+# The depth floor, per library, from its group. min_lib_reads is either one number for every group or a
+# named value per group: sample types do not all yield the same biomass, so one floor set for the richer
+# type silently discards most of the poorer one. A group with no entry falls back to `default`, else the
+# largest named floor, so a missing entry can never let a shallower library through unnoticed.
+.lib_floor <- function(cfg, groups) {
+  m <- cfg$filter$min_lib_reads
+  if (length(m) <= 1 && is.null(names(m))) return(rep(as.numeric(m %||% 0), length(groups)))
+  m <- unlist(m)
+  fallback <- if ("default" %in% names(m)) m[["default"]] else max(m)
+  out <- unname(m[as.character(groups)])
+  out[is.na(out)] <- fallback
+  as.numeric(out)
+}
+
 # decontam on a taxa x libraries matrix. Prevalence uses every library; frequency uses the sample
 # libraries with a DNA concentration; "combined" joins the two p-values with Fisher's method.
 # decontam::isContaminant subsets the table with seqtab[batch == bat, ] (no drop = FALSE), so a table with a
@@ -101,7 +115,11 @@ cs_decontam_flags <- function(mat, is_control, conc = NULL, method = c("prevalen
   sample_libs <- libs[!is.na(m$group)]; ctrl <- libs[m$is_control]
   prok <- function(t) cs_rows(t, t$lineage$domain %in% c("Bacteria", "Archaea"))
   min_taxon <- function(t) { t$counts[t$counts < f$min_reads_taxon] <- 0; cs_rows(t, rowSums(t$counts) > 0) }
-  rm_genera <- function(t) cs_rows(t, !(t$lineage$genus %in% unlist(f$remove_genera)))
+  # Named taxa are dropped before anything is scored. Genus and species are separate lists because a
+  # genus can hold both a skin commensal and an airway pathogen: removing the genus to be rid of
+  # Staphylococcus epidermidis would take Staphylococcus aureus with it.
+  rm_genera <- function(t) cs_rows(t, !(t$lineage$genus %in% unlist(f$remove_genera) |
+                                        t$lineage$species %in% unlist(f$remove_species)))
   dlibs <- if (identical(dc$libraries, "all")) libs else c(sample_libs, ctrl)
   is_c <- s$is_control[match(dlibs, s$sample_code)]
   conc <- s$dna_conc[match(dlibs, s$sample_code)]
@@ -140,7 +158,7 @@ cs_decontam_flags <- function(mat, is_control, conc = NULL, method = c("prevalen
   depth <- stats::setNames(numeric(length(sample_libs)), sample_libs)
   have <- intersect(sample_libs, colnames(filt$counts))
   depth[have] <- colSums(filt$counts[, have, drop = FALSE])
-  analysis_libs <- sample_libs[depth >= f$min_lib_reads]
+  analysis_libs <- sample_libs[depth >= .lib_floor(cfg, s$group[match(sample_libs, s$sample_code)])]
   steps <- c(steps, `libraries below depth` = .sample_reads(filt, setdiff(sample_libs, analysis_libs)),
              retained = .sample_reads(filt, analysis_libs))
   list(raw_all = tab, raw = prok(tab), filt = filt, method = method,

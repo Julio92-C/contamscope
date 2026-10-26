@@ -145,8 +145,11 @@ cs_findings <- function(project) {
     for (k in c("median_within_patient", "median_between_patient"))
       add(paste0(key, "|", k), round(psim[[k]][i], 4), "paired_similarity.csv", "Bray-Curtis dissimilarity",
           psim$classification[i], psim$group[i])
-    if (!is.na(psim$p[i])) add(paste0(key, "|p"), signif(psim$p[i], 4), "paired_similarity.csv", "Wilcoxon p",
-                               psim$classification[i], psim$group[i])
+    if (!is.null(psim$patients_closer_to_own))
+      add(paste0(key, "|patients_closer_to_own"), psim$patients_closer_to_own[i], "paired_similarity.csv",
+          "patients whose own pair is the closer one", psim$classification[i], psim$group[i])
+    if (!is.na(psim$p[i])) add(paste0(key, "|p"), signif(psim$p[i], 4), "paired_similarity.csv",
+                               "paired Wilcoxon p", psim$classification[i], psim$group[i])
   }
   th <- project$decontam$thresholds
   for (i in seq_len(NROW(th))) {
@@ -203,7 +206,17 @@ cs_findings <- function(project) {
   # run settings, so the report text can quote them as tokens too (source "config": inputs, not results)
   cfg <- project$config
   for (k in c("top_n", "enrichment_fold", "high_load", "fold_change")) if (!is.null(cfg[[k]])) add(sprintf("config|%s", k), cfg[[k]], "config", "setting")
-  for (k in c("min_reads_taxon", "min_lib_reads")) if (!is.null(cfg$filter[[k]])) add(sprintf("config|%s", k), cfg$filter[[k]], "config", "setting")
+  if (!is.null(cfg$filter$min_reads_taxon)) add("config|min_reads_taxon", cfg$filter$min_reads_taxon, "config", "setting")
+  # the depth floor is one number or one per group; a per-group floor gets a token per group so the
+  # report cannot quote a single figure that was never applied to every library
+  mlr <- unlist(cfg$filter$min_lib_reads)
+  if (length(mlr) && is.null(names(mlr))) add("config|min_lib_reads", mlr[[1]], "config", "setting")
+  else for (nm in names(mlr)) add(sprintf("config|min_lib_reads|%s", nm), mlr[[nm]], "config", "setting", NA_character_, nm)
+  for (k in c("remove_genera", "remove_species")) {
+    v <- as.character(unlist(cfg$filter[[k]]))
+    add(sprintf("config|%s|n", k), length(v), "config", "taxa")
+    if (length(v)) add(sprintf("config|%s", k), paste(v, collapse = ", "), "config", "taxa")
+  }
   for (id in names(project$filtered)) {
     add(sprintf("config|decontam|%s|method", id), project$filtered[[id]]$method, "config", "setting", id)
     dcc <- .decontam_cfg(cfg, id)
@@ -242,7 +255,11 @@ cs_write <- function(project, dir) {
   # standard-format inputs for the independent verification
   st <- file.path(dir, "standard")
   smp <- project$samples; smp$group <- as.character(smp$group)
-  .wtsv(smp[, c("sample_code", "group", "is_control", "patient", "batch", "dna_conc")], file.path(st, "samples.tsv"))
+  # the optional columns travel too when present: the independent check needs the cluster the
+  # permutations respected, and the report quotes each control's type and concentration
+  keep <- c("sample_code", "group", "is_control", "patient", "batch", "dna_conc",
+            intersect(c("run", "control_type", project$config$cluster), names(smp)))
+  .wtsv(smp[, unique(keep)], file.path(st, "samples.tsv"))
   for (i in ids) {
     fo <- project$filtered[[i]]
     put <- function(tab, stem) {
@@ -262,7 +279,9 @@ cs_write <- function(project, dir) {
          libraries = if (is.null(d$libraries)) NULL else I(as.character(unlist(d$libraries))))
   })
   jsonlite::write_json(list(groups = I(as.character(unlist(cfg$groups))), min_reads_taxon = f$min_reads_taxon,
-    min_lib_reads = f$min_lib_reads, remove_genera = I(as.character(unlist(f$remove_genera))), high_load = cfg$high_load,
+    min_lib_reads = if (is.null(names(unlist(f$min_lib_reads)))) unlist(f$min_lib_reads)[[1]] else as.list(unlist(f$min_lib_reads)),
+    remove_genera = I(as.character(unlist(f$remove_genera))),
+    remove_species = I(as.character(unlist(f$remove_species))), high_load = cfg$high_load,
     top_n = cfg$top_n, enrichment_fold = cfg$enrichment_fold, fold_change = cfg$fold_change, seed = cfg$seed,
     methods = lapply(project$filtered, `[[`, "method"), decontam = dec,
     shotgun = lapply(project$filtered, function(fo) isTRUE(attr(fo$raw_all, "shotgun")))),

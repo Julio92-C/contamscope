@@ -40,6 +40,13 @@
 # mean: a cohort of 137 libraries from 32 patients can hold 42% of its libraries in five patients.
 .pat_key <- function(libs, pat) ifelse(is.na(pat), paste0(".lib:", libs), paste0("p:", pat))
 
+# Sort labels that end in a number by that number, so CTRL2 comes before CTRL10 (plain sort does not).
+.nat_sort <- function(x) {
+  n <- suppressWarnings(as.numeric(sub("^.*?([0-9]+)$", "\\1", x)))
+  stem <- ifelse(is.na(n), x, sub("[0-9]+$", "", x))
+  x[order(stem, ifelse(is.na(n), 0, n), x)]
+}
+
 .by_patient <- function(m, libs, pat, how = c("mean", "sum")) {
   how <- match.arg(how)
   f <- if (how == "mean") rowMeans else rowSums

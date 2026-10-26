@@ -1,6 +1,10 @@
 .cs_defaults <- function() list(
   columns = list(), groups = character(0), comparisons = list(), variables = character(0), site = NULL,
+  # the column the variance screen's permutations respect; "patient" unless a project clusters on
+  # something finer (e.g. patient within batch, as this cohort's other statistics do)
+  cluster = "patient",
   filter = list(min_reads_taxon = 10, min_lib_reads = 70, remove_genera = character(0),
+                remove_species = character(0),
                 decontam = list(method = "auto", threshold = 0.1, levels = "genus", libraries = "groups",
                                 unit = "library")),
   enrichment_fold = 5, top_n = 10, high_load = 0.1, fold_change = 2, seed = 1,

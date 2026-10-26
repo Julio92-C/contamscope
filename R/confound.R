@@ -72,85 +72,111 @@
     B <- vapply(both, prof, numeric(nrow(smi$rel)), gg = ref)
     ii <- seq_along(both)
     within <- vapply(ii, function(i) .bray(A[, i], B[, i]), 0)
-    between <- unlist(lapply(ii, function(i) vapply(setdiff(ii, i), function(j) .bray(A[, i], B[, j]), 0)))
+    # Each patient contributes one own-pair distance and one summary of their distances to everyone
+    # else, and the two are compared patient by patient. An unpaired test here would be wrong twice
+    # over: the between-patient distances are not independent of each other (every pair shares an
+    # endpoint), and it throws away the pairing that is the whole point of the design.
+    between <- vapply(ii, function(i)
+      stats::median(vapply(setdiff(ii, i), function(j) .bray(A[, i], B[, j]), 0), na.rm = TRUE), 0)
+    ok <- is.finite(within) & is.finite(between)
     rows[[length(rows) + 1]] <- data.frame(group = g, reference = ref, patients_paired = length(both),
-      median_within_patient = stats::median(within, na.rm = TRUE),
-      median_between_patient = stats::median(between, na.rm = TRUE),
-      p = tryCatch(suppressWarnings(stats::wilcox.test(within, between)$p.value), error = function(e) NA_real_),
+      median_within_patient = stats::median(within[ok], na.rm = TRUE),
+      median_between_patient = stats::median(between[ok], na.rm = TRUE),
+      patients_closer_to_own = sum(within[ok] < between[ok]),
+      p = tryCatch(suppressWarnings(stats::wilcox.test(within[ok], between[ok], paired = TRUE)$p.value),
+                   error = function(e) NA_real_),
       stringsAsFactors = FALSE)
   }
   if (length(rows)) do.call(rbind, rows) else NULL
 }
 
-# A library from a patient who gave several is not an independent observation, so the test has to
-# respect the patient. Three cases:
-#   "within patient"  the variable changes inside a patient (sample type, run) - permute it inside
-#                     each patient, which is the paired test;
-#   "patient means"   the variable is a property of the patient (sex, a diagnosis) - no permutation
-#                     inside a patient can change it, so the patient becomes the observation and its
-#                     libraries are averaged into one profile;
-#   "unrestricted"    patient identity itself, which is the thing being tested.
-# Permuting libraries freely, as an unstratified call does, borrows power from replicates and returns
-# a p that is too small. (permute's own whole-plot permutation is not an option here: it requires
-# every plot to hold the same number of observations, and a clinical cohort never does.)
-.perm_scheme <- function(v, key, variable) {
-  if (identical(variable, "patient") || length(unique(key)) < 3) return("unrestricted")
-  if (sum(vapply(split(v, key), function(z) length(unique(z)) > 1, TRUE)) >= 2) return("within patient")
-  "patient means"
+# A library from a patient who gave several is not an independent observation, so the permutation has
+# to respect the cluster. This mirrors MERIDIAN's R/utils_cluster_perm.R, which the rest of this
+# project's statistics already use, so the two report the same kind of p for the same design:
+#   "within"  the variable changes inside a cluster (sample type, run) - labels are shuffled only
+#             among each cluster's own libraries, which is the within-subject null;
+#   "between" the variable is a property of the cluster (sex, a diagnosis) - whole clusters' labels
+#             are shuffled, so the effective sample size is the number of clusters, not of libraries.
+# Unequal cluster sizes are fine, which is why the labels are permuted and the statistic recomputed
+# rather than handing vegan a permutation of the rows: permute::how(plots=) would require balanced
+# plots, and a clinical cohort never has them.
+.cluster_design <- function(groups, clusters) {
+  if (any(tapply(as.character(groups), clusters, function(g) length(unique(g)) > 1))) "within" else "between"
 }
+
+# nperm x n matrix of integer-coded labels under the design above
+.cluster_labels <- function(groups, clusters, nperm, seed, design) {
+  lev <- sort(unique(groups)); g0 <- match(groups, lev)
+  out <- matrix(0L, nperm, length(g0))
+  set.seed(seed)
+  if (design == "within") {
+    ix <- split(seq_along(g0), clusters)
+    ix <- ix[lengths(ix) > 1]                       # a single-library cluster is not exchangeable
+    for (b in seq_len(nperm)) {
+      lab <- g0
+      for (k in ix) lab[k] <- lab[k][sample.int(length(k))]
+      out[b, ] <- lab
+    }
+  } else {
+    ids <- unique(clusters); cg <- g0[match(ids, clusters)]; pos <- match(clusters, ids)
+    for (b in seq_len(nperm)) out[b, ] <- cg[sample.int(length(ids))][pos]
+  }
+  list(observed = g0, perms = out, design = design, n_clusters = length(unique(clusters)))
+}
+
+# Pseudo-F and R2 for a one-factor design (McArdle & Anderson 2001); matches adonis2's d ~ group
+.pseudo_F <- function(D2, g) {
+  N <- nrow(D2); n <- tabulate(g, nbins = max(g)); ok <- n > 0; k <- sum(ok)
+  if (k < 2 || N <= k) return(list(F = NA_real_, R2 = NA_real_))
+  sst <- sum(D2) / (2 * N)
+  ssw <- sum(vapply(which(ok), function(j) { i <- which(g == j); sum(D2[i, i]) / (2 * n[j]) }, 0))
+  list(F = ((sst - ssw) / (k - 1)) / (ssw / (N - k)), R2 = (sst - ssw) / sst)
+}
+
+.cluster_p <- function(obs, null) (1 + sum(null >= obs - 1e-10 * max(1, abs(obs)), na.rm = TRUE)) /
+                                  (sum(!is.na(null)) + 1)
 
 cs_confound <- function(project, permutations = 999) {
   .need(project, "summary", "cs_confound", "cs_summary")
   .need(project, "robust", "cs_confound", "cs_robust")
   cfg <- project$config; s <- project$samples
-  vars <- intersect(c("group", "batch", "run", "patient", unlist(cfg$variables)), names(s))
+  ccol <- if (!is.null(cfg$cluster) && cfg$cluster %in% names(s)) cfg$cluster else "patient"
+  vars <- intersect(unique(c("group", "batch", "run", "patient", ccol, unlist(cfg$variables))), names(s))
   var_rows <- list(); notes <- character()
   for (id in names(project$summary)) {
     smi <- project$summary[[id]]; a <- smi$libs
     pat_a <- s$patient[match(a, s$sample_code)]
-    D <- as.matrix(vegan::vegdist(t(smi$rel), method = "bray"))
+    cl_a <- .pat_key(a, s[[ccol]][match(a, s$sample_code)])
+    D2 <- as.matrix(vegan::vegdist(t(smi$rel), method = "bray"))^2
     for (v in vars) {
       val <- s[[v]][match(a, s$sample_code)]
       if (is.factor(val)) val <- as.character(val)
       ok <- !is.na(val)
       if (sum(ok) < 5 || length(unique(val[ok])) < 2) next
-      key <- .pat_key(a[ok], pat_a[ok])
-      scheme <- .perm_scheme(val[ok], key, v)
-      if (scheme == "patient means") {
-        pm <- .by_patient(smi$rel, a[ok], pat_a[ok])
-        pv_ <- vapply(split(val[ok], key), function(z) z[1], val[ok][1])[colnames(pm)]
-        if (ncol(pm) < 5 || length(unique(pv_)) < 2) {
-          notes <- c(notes, sprintf("%s: variance screen skipped %s (fewer than 5 patients, or one level)", id, v))
-          next
-        }
-        Dx <- vegan::vegdist(t(pm), method = "bray")
-        dat <- data.frame(x = if (is.numeric(pv_)) pv_ else factor(pv_))
-        ctrl <- permutations; n_unit <- ncol(pm)
-      } else {
-        Dx <- stats::as.dist(D[ok, ok])
-        dat <- data.frame(x = if (is.numeric(val)) val[ok] else factor(val[ok]))
-        ctrl <- if (scheme == "within patient") permute::how(blocks = factor(key), nperm = permutations) else permutations
-        n_unit <- sum(ok)
-      }
-      np <- tryCatch(permute::numPerms(n_unit, ctrl), error = function(e) NA_real_)
-      if (is.finite(np) && np < 20)
-        notes <- c(notes, sprintf("%s: %s allows only %s %s permutations, so its p is coarse",
-                                  id, v, format(np), scheme))
-      set.seed(cfg$seed)
-      fit <- tryCatch(suppressWarnings(vegan::adonis2(Dx ~ x, data = dat, permutations = ctrl)),
-                      error = function(e) {
-                        notes <<- c(notes, sprintf("%s: variance screen skipped %s (%s)", id, v, conditionMessage(e)))
-                        NULL
-                      })
-      if (is.null(fit)) next
-      r2 <- fit$R2[1]; pv <- fit$`Pr(>F)`[1]
-      if (!is.finite(r2) || !is.finite(pv)) {
-        notes <- c(notes, sprintf("%s: variance screen skipped %s (non-finite R2 or p)", id, v))
+      gv <- as.character(val[ok]); cv <- cl_a[ok]
+      # the cluster column is the thing being tested in its own row: restricting by it would make
+      # every permutation return the same partition, so that row is left unrestricted
+      design <- if (identical(v, ccol) || length(unique(cv)) < 3) "unrestricted" else .cluster_design(gv, cv)
+      pl <- if (design == "unrestricted")
+              .cluster_labels(gv, as.character(seq_along(gv)), permutations, cfg$seed, "between")
+            else .cluster_labels(gv, cv, permutations, cfg$seed, design)
+      Dx <- D2[ok, ok]
+      obs <- .pseudo_F(Dx, pl$observed)
+      if (!is.finite(obs$F) || !is.finite(obs$R2)) {
+        notes <- c(notes, sprintf("%s: variance screen skipped %s (non-finite F or R2)", id, v))
         next
       }
-      var_rows[[length(var_rows) + 1]] <- data.frame(classification = id, variable = v, n = n_unit,
+      null <- apply(pl$perms, 1, function(g) .pseudo_F(Dx, g)$F)
+      n_ex <- if (design == "within") sum(vapply(split(gv, cv), function(z) length(unique(z)) > 1, TRUE))
+              else length(unique(cv))
+      if (n_ex < 3)
+        notes <- c(notes, sprintf("%s: %s has only %d exchangeable units under the %s design, so its p is coarse",
+                                  id, v, n_ex, design))
+      var_rows[[length(var_rows) + 1]] <- data.frame(classification = id, variable = v, n = sum(ok),
+                                                     clusters = pl$n_clusters,
                                                      patients = length(unique(stats::na.omit(pat_a[ok]))),
-                                                     permutation = scheme, r2 = r2, p = pv)
+                                                     permutation = design, r2 = obs$R2,
+                                                     p = .cluster_p(obs$F, null))
     }
   }
   grid <- project$robust$grid

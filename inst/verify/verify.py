@@ -72,14 +72,26 @@ def nonbacterial(c, lin, a, sample_libs, shotgun):
     return {"unclassified": un, "host": host, "other non-bacterial": allr - un - host}
 
 
+def lib_floor(lib):
+    """The depth floor for one library: one number for every group, or one per group."""
+    m = P["min_lib_reads"]
+    if not isinstance(m, dict):
+        return float(m)
+    g = GROUP.get(lib)
+    if g in m:
+        return float(m[g])
+    return float(m["default"]) if "default" in m else max(float(v) for v in m.values())
+
+
 def stages(c, lin, removed):
-    """The filter stages: prokaryotes, taxon read minimum, removed genera, decontam removals."""
+    """The filter stages: prokaryotes, taxon read minimum, named taxa, decontam removals."""
     keep = lin["domain"].isin(["Bacteria", "Archaea"])
     a = (c[keep], lin[keep])
     b = a[0].where(a[0] >= P["min_reads_taxon"], 0)
     nz = b.sum(axis=1) > 0
     b = (b[nz], a[1][nz])
-    keep = ~b[1]["genus"].isin(P["remove_genera"])
+    # genus and species are named separately: a genus may hold both a removed commensal and a kept pathogen
+    keep = ~b[1]["genus"].isin(P["remove_genera"]) & ~b[1]["species"].isin(P.get("remove_species", []))
     g = (b[0][keep], b[1][keep])
     keep = ~g[1]["genus"].isin(removed) & ~g[1]["species"].isin(removed)
     return a, b, g, (g[0][keep], g[1][keep])
@@ -110,7 +122,7 @@ for cid, method in P["methods"].items():
                          "decontam": reads(g2[0], sample_libs) - reads(filt[0], sample_libs)}
     c, lin = filt
     depth = c.reindex(columns=sample_libs, fill_value=0).sum()
-    libs = [x for x in sample_libs if depth[x] >= P["min_lib_reads"]]
+    libs = [x for x in sample_libs if depth[x] >= lib_floor(x)]
     removed_reads["libraries below depth"] = reads(c, [x for x in sample_libs if x not in libs])
     removed_reads["retained"] = reads(c, libs)
     for step, n in removed_reads.items():

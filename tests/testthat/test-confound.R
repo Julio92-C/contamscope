@@ -17,6 +17,10 @@ test_that("the paired contrast counts patients on both sides and never invents a
     # Bray-Curtis is bounded; an unbounded value means the profiles were not relative abundances
     for (k in c("median_within_patient", "median_between_patient"))
       expect_true(all(is.na(ps[[k]]) | (ps[[k]] >= 0 & ps[[k]] <= 1)), info = k)
+    # the comparison is paired: one own-pair distance per patient against one summary of their
+    # distances to everyone else, so the count of patients closer to their own pair is reportable
+    expect_true(all(ps$patients_closer_to_own <= ps$patients_paired))
+    expect_true(all(is.na(ps$p) | (ps$p >= 0 & ps$p <= 1)))
   }
 })
 
@@ -56,12 +60,11 @@ test_that("the variance screen permutes inside patients, or over them, or not at
   sch <- stats::setNames(v$permutation, v$variable)
   # sample type and batch change inside a patient, so they are permuted within each one: that is the
   # paired test, and the only one a repeated-sampling cohort licenses
-  expect_equal(unname(sch[c("group", "batch")]), c("within patient", "within patient"))
+  expect_equal(unname(sch[c("group", "batch")]), c("within", "within"))
   # sex and smoking are properties of the person, so no permutation inside a patient can change them;
-  # the patient becomes the observation and n drops to the patient count
-  expect_equal(unname(sch[c("sex", "smoking")]), c("patient means", "patient means"))
-  expect_equal(unique(v$n[v$variable %in% c("sex", "smoking")]), unique(v$patients))
-  expect_true(all(v$n[v$permutation == "within patient"] > v$patients[v$permutation == "within patient"]))
+  # whole patients are exchanged instead, which makes the patient count the effective sample size
+  expect_equal(unname(sch[c("sex", "smoking")]), c("between", "between"))
+  expect_equal(unique(v$clusters[v$variable %in% c("sex", "smoking")]), unique(v$patients))
   # patient identity is the thing being tested, so restricting by it would test nothing
   expect_equal(unname(sch["patient"]), "unrestricted")
   expect_true(all(v$p >= 0 & v$p <= 1))
@@ -126,44 +129,63 @@ test_that("a variable with one library per level does not abort the variance scr
   expect_true(any(grepl("libid", cf$notes)) || "libid" %in% cf$variance$variable)
 })
 
-screen_project <- function() {
+test_that("a degenerate variable yields no finite statistic and is skipped with a note", {
+  # one level per library leaves no residual degrees of freedom, so the pseudo-F is undefined; the
+  # screen must drop that variable and say so rather than publish a NaN or abort the whole screen
   p <- toy_project("robust")
   p$samples$libid <- p$samples$sample_code
   p$config$variables <- c(unlist(p$config$variables), "libid")
-  p
-}
-
-test_that("a failing adonis2 skips exactly that variable and notes it", {
-  p <- screen_project(); real <- vegan::adonis2
-  target <- sort(unique(p$samples$batch))
-  testthat::local_mocked_bindings(
-    adonis2 = function(formula, data, ...) {
-      if (identical(levels(data$x), target)) stop("forced failure")
-      cl <- as.call(c(list(quote(real_adonis2)), as.list(sys.call())[-1])); e <- new.env(parent = parent.frame()); e$real_adonis2 <- real; eval(cl, e)   # keep lazy LHS evaluating in the caller
-    }, .package = "vegan")
   expect_no_warning(res <- cs_confound(p, permutations = 9))
   cf <- res$confound
-  for (id in names(p$summary)) {
-    v <- cf$variance$variable[cf$variance$classification == id]
-    expect_false("batch" %in% v)
-    expect_true(all(c("group", "patient", "sex", "smoking") %in% v))
-  }
-  expect_true(any(grepl("short_A_R1", cf$notes) & grepl("batch", cf$notes) & grepl("forced failure", cf$notes)))
+  expect_false("libid" %in% cf$variance$variable)
+  expect_true(any(grepl("libid", cf$notes) & grepl("non-finite", cf$notes)))
+  expect_true(all(c("group", "batch", "patient", "sex", "smoking") %in%
+                  cf$variance$variable[cf$variance$classification == "short_A_R1"]))
+  expect_true(all(is.finite(cf$variance$r2) & is.finite(cf$variance$p)))
 })
 
-test_that("a non-finite R2 or p from adonis2 is skipped with a note", {
-  p <- screen_project(); real <- vegan::adonis2
-  target <- sort(unique(p$samples$batch))
-  testthat::local_mocked_bindings(
-    adonis2 = function(formula, data, ...) {
-      cl <- as.call(c(list(quote(real_adonis2)), as.list(sys.call())[-1])); e <- new.env(parent = parent.frame()); e$real_adonis2 <- real; fit <- eval(cl, e)   # keep lazy LHS evaluating in the caller
-      if (identical(levels(data$x), target)) fit$R2[1] <- NaN
-      fit
-    }, .package = "vegan")
-  expect_no_warning(res <- cs_confound(p, permutations = 9))
-  cf <- res$confound
-  expect_false("batch" %in% cf$variance$variable)
-  expect_true("group" %in% cf$variance$variable)
-  expect_true(any(grepl("short_A_R1", cf$notes) & grepl("batch", cf$notes) & grepl("non-finite", cf$notes)))
-  expect_true(all(is.finite(cf$variance$r2) & is.finite(cf$variance$p)))
+test_that("the cluster-permutation R2 is the same statistic vegan computes, only the null differs", {
+  # .pseudo_F is a hand-rolled McArdle-Anderson pseudo-F because the between-cluster design cannot be
+  # expressed as a permutation of the rows. Its point estimate must still agree with adonis2 exactly,
+  # or the R2 this report quotes is not the R2 the literature means.
+  p <- toy_project("confound")
+  smi <- p$summary$short_A_R1; a <- smi$libs
+  d <- vegan::vegdist(t(smi$rel), method = "bray")
+  for (v in c("group", "batch")) {
+    val <- as.character(p$samples[[v]][match(a, p$samples$sample_code)])
+    ok <- !is.na(val)
+    ref <- vegan::adonis2(stats::as.dist(as.matrix(d)[ok, ok]) ~ x,
+                          data = data.frame(x = factor(val[ok])), permutations = 9)
+    mine <- .pseudo_F(as.matrix(d)[ok, ok]^2, match(val[ok], sort(unique(val[ok]))))
+    expect_equal(mine$R2, ref$R2[1], tolerance = 1e-10, info = v)
+    expect_equal(mine$F, ref$F[1], tolerance = 1e-8, info = v)
+    got <- p$confound$variance
+    expect_equal(got$r2[got$classification == "short_A_R1" & got$variable == v], mine$R2, tolerance = 1e-10)
+  }
+})
+
+test_that("the between design keeps every library instead of collapsing to one per cluster", {
+  # an earlier version averaged each patient's libraries for cluster-level variables, which silently
+  # cut n to the patient count; whole-cluster label shuffling tests the same null and keeps the data
+  p <- toy_project("confound")
+  v <- p$confound$variance
+  v <- v[v$classification == "short_A_R1", ]
+  expect_equal(unique(v$n), length(p$summary$short_A_R1$libs))
+  expect_true(all(v$clusters <= v$n))
+  expect_gt(v$clusters[v$variable == "sex"], 2)
+})
+
+test_that("a within-cluster permutation never moves a label between clusters", {
+  set.seed(1)
+  grp <- c("A", "B", "A", "B", "A", "A"); cl <- c("P1", "P1", "P2", "P2", "P3", "P3")
+  pl <- .cluster_labels(grp, cl, nperm = 50, seed = 7, design = "within")
+  for (b in seq_len(nrow(pl$perms)))
+    expect_equal(sort(tapply(pl$perms[b, ], cl, function(z) paste(sort(z), collapse = ""))),
+                 sort(tapply(pl$observed, cl, function(z) paste(sort(z), collapse = ""))))
+  # P3 carries one level only, so it can never contribute an exchange
+  expect_true(all(pl$perms[, 5] == pl$observed[5]))
+  # the between design instead relabels whole clusters, so a cluster is never split
+  pb <- .cluster_labels(grp, cl, nperm = 50, seed = 7, design = "between")
+  for (b in seq_len(nrow(pb$perms)))
+    expect_true(all(tapply(pb$perms[b, ], cl, function(z) length(unique(z))) == 1))
 })

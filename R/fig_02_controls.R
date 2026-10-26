@@ -10,7 +10,9 @@
   },
   data = function(project, id) {
     fo <- project$filtered[[id]]; s <- project$samples; N <- project$config$top_n
-    ctrl <- intersect(fo$controls, colnames(fo$raw$counts))
+    # sample-sheet order is arbitrary; show the controls in their own numbering (CTRL1 ... CTRL10),
+    # which is how the lab refers to them and how the metadata lists them
+    ctrl <- .nat_sort(intersect(fo$controls, colnames(fo$raw$counts)))
     if (!length(ctrl)) return(data.frame())
     gm <- cs_rank(fo$raw, "genus", ctrl)
     if (!nrow(gm)) return(data.frame())
