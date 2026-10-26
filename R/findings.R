@@ -202,6 +202,9 @@ cs_findings <- function(project) {
                                       "permutation scheme", vr$classification[i])
     if (!is.null(vr$patients)) add(paste0(k, "|patients"), vr$patients[i], "variance_explained.csv",
                                    "patients", vr$classification[i])
+    # the exchangeable unit count: under a between design this, not n, is the effective sample size
+    if (!is.null(vr$clusters)) add(paste0(k, "|clusters"), vr$clusters[i], "variance_explained.csv",
+                                   "clusters", vr$classification[i])
   }
   # run settings, so the report text can quote them as tokens too (source "config": inputs, not results)
   cfg <- project$config
