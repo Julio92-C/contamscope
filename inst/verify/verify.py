@@ -93,7 +93,8 @@ def stages(c, lin, removed):
     # genus and species are named separately: a genus may hold both a removed commensal and a kept pathogen
     keep = ~b[1]["genus"].isin(P["remove_genera"]) & ~b[1]["species"].isin(P.get("remove_species", []))
     g = (b[0][keep], b[1][keep])
-    keep = ~g[1]["genus"].isin(removed) & ~g[1]["species"].isin(removed)
+    # decontam removals name genera, species or (at ASV level) the table's own rows
+    keep = ~g[1]["genus"].isin(removed) & ~g[1]["species"].isin(removed) & ~g[0].index.isin(removed)
     return a, b, g, (g[0][keep], g[1][keep])
 
 
@@ -120,6 +121,18 @@ for cid, method in P["methods"].items():
                          "taxon below read minimum": reads(a[0], sample_libs) - reads(b[0], sample_libs),
                          "removed genera": reads(b[0], sample_libs) - reads(g2[0], sample_libs),
                          "decontam": reads(g2[0], sample_libs) - reads(filt[0], sample_libs)}
+        if P.get("scrub", {}).get(cid, False):
+            # SCRuB is a model fit, not recomputed here: check it only removed reads from samples and left the
+            # controls alone, then account for what it removed
+            sc = load(f"{cid}_scrub")
+            pre = filt[0].reindex(index=sc[0].index, columns=sc[0].columns, fill_value=0)
+            ctl = [x for x in sc[0].columns if x not in GROUP]
+            ok = bool(sc[0].index.isin(filt[0].index).all() and (sc[0] <= pre).all().all()
+                      and (sc[0][ctl] == pre[ctl]).all().all())
+            rows.append({"id": f"{cid}|scrub_only_removes", "independent": True, "pipeline": ok,
+                         "pass": "TRUE" if ok else "FALSE"})
+            removed_reads["SCRuB"] = reads(filt[0], sample_libs) - reads(sc[0], sample_libs)
+            filt = sc
     c, lin = filt
     depth = c.reindex(columns=sample_libs, fill_value=0).sum()
     libs = [x for x in sample_libs if depth[x] >= lib_floor(x)]

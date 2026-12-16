@@ -177,15 +177,24 @@ cs_decontam_flags <- function(mat, is_control, conc = NULL, method = c("prevalen
       if (!any(is_c, na.rm = TRUE)) stop(id, ": no negative control libraries in this output - decontam cannot run", call. = FALSE)
       flags <- .decontam_score(inp, method)
       hit <- if (is.null(flags)) flags else flags[flags$contaminant, , drop = FALSE]
-      gflag <- as.character(hit$taxon[hit$level == "genus"]); sflag <- as.character(hit$taxon[hit$level != "genus"])
+      gflag <- as.character(hit$taxon[hit$level == "genus"]); sflag <- as.character(hit$taxon[hit$level == "species"])
+      aflag <- as.character(hit$taxon[hit$level == "asv"])
       sflag <- setdiff(sflag, c2$lineage$species[c2$lineage$genus %in% gflag])
-      filt <- cs_rows(c2, !(c2$lineage$genus %in% gflag | c2$lineage$species %in% sflag))
-      removed <- c(gflag, sflag)
+      aflag <- setdiff(aflag, rownames(c2$counts)[c2$lineage$genus %in% gflag | c2$lineage$species %in% sflag])
+      filt <- cs_rows(c2, !(c2$lineage$genus %in% gflag | c2$lineage$species %in% sflag | rownames(c2$counts) %in% aflag))
+      removed <- c(gflag, sflag, aflag)
+    }
+    pre_scrub <- NULL; scrub <- NULL; skipped <- character(0)
+    if (isTRUE(cfg$filter$scrub$enabled)) {
+      sb <- if (isTRUE(cfg$filter$scrub$batch)) as.character(s$batch[match(dlibs, s$sample_code)]) else NULL
+      sr <- .scrub_table(filt, dlibs, is_c, sb, cfg$seed)
+      pre_scrub <- filt; filt <- sr$table; scrub <- sr$p; skipped <- sr$skipped
     }
     steps <- c(.nonbacterial_steps(tab, a, sample_libs, isTRUE(attr(tab, "shotgun"))),
                `taxon below read minimum` = .sample_reads(a, sample_libs) - .sample_reads(b, sample_libs),
                `removed genera` = .sample_reads(b, sample_libs) - .sample_reads(c2, sample_libs),
-               decontam = .sample_reads(c2, sample_libs) - .sample_reads(filt, sample_libs))
+               decontam = .sample_reads(c2, sample_libs) - .sample_reads(pre_scrub %||% filt, sample_libs),
+               if (!is.null(pre_scrub)) c(SCRuB = .sample_reads(pre_scrub, sample_libs) - .sample_reads(filt, sample_libs)))
   }
   total <- .sample_reads(tab, sample_libs)
   depth <- stats::setNames(numeric(length(sample_libs)), sample_libs)
@@ -198,7 +207,43 @@ cs_decontam_flags <- function(mat, is_control, conc = NULL, method = c("prevalen
        steps = data.frame(step = names(steps), reads = unname(steps), pct = 100 * unname(steps) / max(total, 1),
                           stringsAsFactors = FALSE),
        flags = flags, removed = removed, decontam_input = inp, sample_libs = sample_libs, controls = ctrl,
-       analysis_libs = analysis_libs)
+       analysis_libs = analysis_libs, pre_scrub = if (method == "precomputed") NULL else pre_scrub,
+       scrub = if (method == "precomputed") NULL else scrub,
+       scrub_skipped = if (method == "precomputed") character(0) else skipped)
+}
+
+# SCRuB on a taxa x libraries table, one batch at a time (one batch when `batch` is NULL). Each batch's
+# samples are decontaminated against that batch's controls, all treated as one control type; there is no
+# plate map, so SCRuB runs without its well-to-well leakage component. Controls, empty libraries and
+# batches without a control or a sample are left as they are.
+.scrub_table <- function(tab, libs, is_control, batch, seed) {
+  if (!requireNamespace("SCRuB", quietly = TRUE))
+    stop("filter$scrub needs the SCRuB package (remotes::install_github('korem-lab/SCRuB'))", call. = FALSE)
+  m <- tab$counts
+  b <- if (is.null(batch)) rep("all", length(libs)) else batch
+  have <- libs %in% colnames(m)
+  libs <- libs[have]; is_control <- is_control[have]; b <- b[have]
+  p <- list(); skipped <- character(0)
+  for (bb in unique(b)) {
+    L <- libs[b == bb]; C <- L[is_control[b == bb]]
+    S <- setdiff(L, C)
+    S <- S[colSums(m[, S, drop = FALSE]) > 0]; C <- C[colSums(m[, C, drop = FALSE]) > 0]
+    if (!length(C) || !length(S)) { skipped <- c(skipped, bb); next }
+    sub <- m[, c(S, C), drop = FALSE]; sub <- sub[rowSums(sub) > 0, , drop = FALSE]
+    md <- data.frame(is_control = colnames(sub) %in% C,
+                     sample_type = ifelse(colnames(sub) %in% C, "control", "sample"), row.names = colnames(sub))
+    set.seed(seed)
+    utils::capture.output(r <- suppressMessages(suppressWarnings(SCRuB::SCRuB(t(sub), md))))
+    dec <- t(r$decontaminated_samples)
+    m[rownames(dec), colnames(dec)] <- dec
+    p[[bb]] <- data.frame(sample = rownames(r$decontaminated_samples), batch = bb, p = as.numeric(r$p),
+                          stringsAsFactors = FALSE)
+  }
+  tab$counts <- m
+  tab <- cs_rows(tab, rowSums(tab$counts) > 0)
+  pp <- if (length(p)) do.call(rbind, p) else data.frame(sample = character(0), batch = character(0), p = numeric(0))
+  rownames(pp) <- NULL
+  list(table = tab, p = pp, skipped = skipped)
 }
 
 # Reads that are not Bacteria/Archaea: one step for amplicon tables; for shotgun tables split into

@@ -83,9 +83,9 @@ test_that("the shipped template is a valid configuration", {
   expect_equal(.decontam_cfg(cfg, "V3V4_dada2_ref1")$levels, "genus")
 })
 
-test_that("decontam levels other than genus and species stop naming the level", {
+test_that("decontam levels other than asv, genus and species stop naming the level", {
   x <- base_cfg(); x$filter <- list(decontam = list(levels = list("family")))
-  expect_error(cs_config(write_cfg(x)), "level 'family' for c1 is not supported; use genus and/or species")
+  expect_error(cs_config(write_cfg(x)), "level 'family' for c1 is not supported; use asv, genus and/or species")
   x <- base_cfg(); x$filter <- list(decontam = list(levels = list("genus", "species")))
   expect_equal(cs_config(write_cfg(x))$filter$decontam$levels, c("genus", "species"))
 })

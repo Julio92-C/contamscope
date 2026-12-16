@@ -1,6 +1,6 @@
 .STEP_COLOURS <- c(`non-bacterial / unassigned` = "#999999", unclassified = "#BDBDBD", host = "#A65628",
                    `other non-bacterial` = "#737373", `taxon below read minimum` = "#984EA3",
-                   `removed genera` = "#FF7F00", decontam = "#E41A1C", `decontam (precomputed)` = "#E41A1C",
+                   `removed genera` = "#FF7F00", decontam = "#E41A1C", `decontam (precomputed)` = "#E41A1C", SCRuB = "#F781BF",
                    `libraries below depth` = "#377EB8", retained = "#4DAF4A")
 
 .spec_04 <- function() list(

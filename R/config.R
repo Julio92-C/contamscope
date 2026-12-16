@@ -6,7 +6,8 @@
   filter = list(min_reads_taxon = 10, min_lib_reads = 70, remove_genera = character(0),
                 remove_species = character(0),
                 decontam = list(method = "auto", threshold = 0.1, levels = "genus", libraries = "groups",
-                                unit = "library", batch = FALSE, batch_combine = "minimum")),
+                                unit = "library", batch = FALSE, batch_combine = "minimum"),
+                scrub = list(enabled = FALSE, batch = FALSE)),
   enrichment_fold = 5, top_n = 10, high_load = 0.1, fold_change = 2, seed = 1,
   out_dir = "results/contamscope", verify = list(),
   labels = list(sample = "sample", samples = "samples", control = "control", controls = "controls"),
@@ -21,6 +22,25 @@
 # and the per-batch p-values are joined: minimum (decontam's default: a taxon flagged in any one batch),
 # product, or fisher.
 .BATCH_COMBINE <- c("minimum", "product", "fisher")
+# asv scores the table's own rows (ASVs for ampliseq, whatever the rows are for other adapters), so a
+# contaminant variant can be removed without its genus; genus and species score the summed ranks.
+.DECONTAM_LEVELS <- c("asv", "genus", "species")
+
+# SCRuB (Austin et al. 2023) after decontam: removes the share of each sample's reads it attributes to the
+# controls' profile, taxon by taxon. With batch: true each batch is SCRuBbed against its own controls.
+.SCRUB_KEYS <- c("enabled", "batch")
+.scrub_cfg <- function(cfg) {
+  sc <- cfg$filter$scrub %||% list()
+  bad <- setdiff(names(sc), .SCRUB_KEYS)
+  if (length(bad)) stop("cs_config: unknown scrub key(s) ", paste0("'", bad, "'", collapse = ", "),
+                        " (allowed: ", paste(.SCRUB_KEYS, collapse = ", "), ")")
+  for (k in .SCRUB_KEYS) {
+    v <- sc[[k]] %||% FALSE
+    if (!is.logical(v) || length(v) != 1 || is.na(v)) stop("cs_config: scrub ", k, " must be true or false")
+    sc[[k]] <- v
+  }
+  sc
+}
 
 .LABEL_KEYS <- c("sample", "samples", "control", "controls")
 
@@ -82,6 +102,7 @@ cs_config <- function(path) {
   cfg$base_dir <- dirname(normalizePath(path, winslash = "/"))
   cfg$config_md5 <- unname(tools::md5sum(path))
   for (id in ids) .decontam_cfg(cfg, id)          # validates every method
+  cfg$filter$scrub <- .scrub_cfg(cfg)
   cfg
 }
 
@@ -96,11 +117,11 @@ cs_path <- function(cfg, p) {
   if (!d$method %in% .DECONTAM_METHODS)
     stop("cs_config: decontam method '", d$method, "' for ", id, " is not one of ", paste(.DECONTAM_METHODS, collapse = ", "))
   d$levels <- as.character(unlist(d$levels))
-  bad <- setdiff(d$levels, c("genus", "species"))
+  bad <- setdiff(d$levels, .DECONTAM_LEVELS)
   if (length(bad))
     stop("cs_config: decontam level ", paste0("'", bad, "'", collapse = ", "), " for ", id,
-         " is not supported; use genus and/or species")
-  if (!length(d$levels)) stop("cs_config: decontam levels for ", id, " are empty; use genus and/or species")
+         " is not supported; use asv, genus and/or species")
+  if (!length(d$levels)) stop("cs_config: decontam levels for ", id, " are empty; use asv, genus and/or species")
   d$unit <- as.character(d$unit %||% "library")
   if (length(d$unit) != 1 || !d$unit %in% .DECONTAM_UNITS)
     stop("cs_config: decontam unit '", paste(d$unit, collapse = ", "), "' for ", id,

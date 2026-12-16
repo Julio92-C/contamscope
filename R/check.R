@@ -46,6 +46,22 @@ cs_check <- function(project) {
       }
     }
   }
+  sc <- cfg$filter$scrub
+  if (isTRUE(sc$enabled)) {
+    if (!requireNamespace("SCRuB", quietly = TRUE))
+      errs <- c(errs, "filter$scrub needs the SCRuB package (remotes::install_github('korem-lab/SCRuB'))")
+    pre <- names(project$tables)[vapply(names(project$tables), function(i) .decontam_cfg(cfg, i)$method == "precomputed", TRUE)]
+    for (i in pre) errs <- c(errs, sprintf("%s: SCRuB cannot run on a precomputed (already decontaminated) table", i))
+    if (isTRUE(sc$batch)) {
+      if (all(is.na(s$batch))) {
+        errs <- c(errs, sprintf("scrub batch: true needs a batch column (columns$batch) in the sample sheet %s", sheet))
+      } else {
+        b <- s$batch[s$is_control | !is.na(s$group)]
+        for (k in setdiff(unique(stats::na.omit(b)), unique(s$batch[s$is_control])))
+          warns <- c(warns, sprintf("batch %s has no negative control: SCRuB leaves it unchanged", k))
+      }
+    }
+  }
   opt <- c(patient = "per-patient checks", batch = "batch checks",
            dna_conc = "decontam combined method (frequency on DNA concentration)")
   for (k in names(opt)) if (all(is.na(s[[k]]))) warns <- c(warns, sprintf("no %s column: %s skipped", k, opt[[k]]))

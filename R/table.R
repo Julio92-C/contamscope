@@ -46,7 +46,7 @@ cs_collapse <- function(tab) {
 
 # Counts aggregated to one rank for the given libraries; taxa absent from all of them are dropped
 cs_rank <- function(tab, rank = "genus", libs = colnames(tab$counts)) {
-  key <- tab$lineage[[rank]]
+  key <- if (identical(rank, "asv")) rownames(tab$counts) else tab$lineage[[rank]]
   ok <- !is.na(key)
   m <- rowsum(tab$counts[ok, libs, drop = FALSE], key[ok])
   m[rowSums(m) > 0, , drop = FALSE]

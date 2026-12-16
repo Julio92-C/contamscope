@@ -158,7 +158,7 @@ cs_findings <- function(project) {
     k <- sprintf("decontam|%s|%s|%s|%s|%s", th$classification[i], th$method[i],
                  th$unit[i] %||% "library", th$level[i], th$threshold[i])
     add(paste0(k, "|flagged"), th$flagged[i], "decontam_thresholds.csv",
-        if (identical(th$level[i], "species")) "species" else "genera", th$classification[i])
+        switch(th$level[i], species = "species", asv = "ASVs", "genera"), th$classification[i])
     # the read share the flagged taxa carry: a count alone cannot say whether a threshold is mild or drastic
     if (!is.null(th$sample_read_pct)) add(paste0(k, "|read_pct"), round(th$sample_read_pct[i], 4),
         "decontam_thresholds.csv", step_unit, th$classification[i])
@@ -228,6 +228,8 @@ cs_findings <- function(project) {
     add(sprintf("config|decontam|%s|batch", id), isTRUE(dcc$batch), "config", "setting", id)
     if (isTRUE(dcc$batch)) add(sprintf("config|decontam|%s|batch_combine", id), dcc$batch_combine, "config", "setting", id)
   }
+  add("config|scrub|enabled", isTRUE(cfg$filter$scrub$enabled), "config", "setting")
+  if (isTRUE(cfg$filter$scrub$enabled)) add("config|scrub|batch", isTRUE(cfg$filter$scrub$batch), "config", "setting")
   out
 }
 
@@ -243,6 +245,12 @@ cs_write <- function(project, dir) {
   .wcsv(project$decontam$thresholds, dir, "decontam_thresholds.csv")
   .wcsv(project$decontam$classes, dir, "decontam_classes.csv")
   .wcsv(project$decontam$scores, dir, "decontam_scores.csv")
+  sp <- lapply(names(project$filtered), function(i) {
+    x <- project$filtered[[i]]$scrub
+    if (is.null(x) || !nrow(x)) NULL else data.frame(classification = i, x, stringsAsFactors = FALSE)
+  })
+  sp <- do.call(rbind, sp)
+  if (!is.null(sp)) .wcsv(sp, dir, "scrub_p.csv")
   for (k in c("groups", "by_group", "top", "beneath", "core", "intersections", "resampling", "comparisons", "comparison_genus")) {
     name <- c(groups = "groups.csv", by_group = "genus_by_group.csv", top = "top_genera.csv", beneath = "beneath.csv",
               core = "core.csv", intersections = "intersections.csv", resampling = "resampling.csv",
@@ -273,6 +281,8 @@ cs_write <- function(project, dir) {
     }
     put(fo$raw_all, i)
     if (fo$method == "precomputed") put(attr(fo$raw_all, "decontaminated"), paste0(i, "_dec"))
+    # SCRuB cannot be recomputed independently: the verifier checks it only removed reads, and its accounting
+    if (!is.null(fo$pre_scrub)) put(fo$filt, paste0(i, "_scrub"))
     writeLines(fo$removed, file.path(st, paste0(i, "_removed.txt")))
   }
   f <- project$config$filter
@@ -290,6 +300,7 @@ cs_write <- function(project, dir) {
     remove_species = I(as.character(unlist(f$remove_species))), high_load = cfg$high_load,
     top_n = cfg$top_n, enrichment_fold = cfg$enrichment_fold, fold_change = cfg$fold_change, seed = cfg$seed,
     methods = lapply(project$filtered, `[[`, "method"), decontam = dec,
+    scrub = lapply(project$filtered, function(fo) !is.null(fo$pre_scrub)),
     shotgun = lapply(project$filtered, function(fo) isTRUE(attr(fo$raw_all, "shotgun")))),
     file.path(st, "params.json"), auto_unbox = TRUE, pretty = TRUE, null = "null", na = "null")
   jsonlite::write_json(cs_findings(project), file.path(dir, "findings.json"), auto_unbox = TRUE, pretty = TRUE,
