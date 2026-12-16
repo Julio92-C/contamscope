@@ -38,6 +38,8 @@ filter:
     threshold: 0.1
     levels: [genus]                   # genus and/or species
     libraries: groups                 # groups (grouped samples + controls) or all (every sample-sheet library)
+    batch: false                      # true: score each batch (columns$batch) against its own controls
+    batch_combine: minimum            # joins the per-batch p-values: minimum (flagged in any batch), product, fisher
 
 enrichment_fold: 5                    # sample-enriched: group mean >= fold x control mean
 top_n: 10

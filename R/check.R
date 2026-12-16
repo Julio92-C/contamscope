@@ -26,6 +26,25 @@ cs_check <- function(project) {
     for (g in cfg$groups) if (!any(m$group %in% g)) warns <- c(warns, sprintf("%s: group '%s' has no library in this output", id, g))
     if (.decontam_cfg(cfg, id)$method == "precomputed" && is.null(attr(tab, "decontaminated")))
       errs <- c(errs, sprintf("%s: decontam method 'precomputed' needs a decontaminated table (adapter option decontaminated: true)", id))
+    dcc <- .decontam_cfg(cfg, id)
+    if (isTRUE(dcc$batch) && dcc$method %in% c("auto", "prevalence", "combined")) {
+      if (all(is.na(s$batch))) {
+        errs <- c(errs, sprintf("%s: decontam batch: true needs a batch column (columns$batch) in the sample sheet %s", id, sheet))
+      } else {
+        # the libraries decontam scores (as in the filter): grouped samples + controls, or every library
+        dl <- if (identical(dcc$libraries, "all")) colnames(tab$counts) else colnames(tab$counts)[!is.na(m$group) | m$is_control]
+        b <- s$batch[match(dl, s$sample_code)]; ctl <- s$is_control[match(dl, s$sample_code)]
+        if (anyNA(b)) {
+          errs <- c(errs, sprintf("%s: decontam batch: true but %d librar%s no batch: %s", id, sum(is.na(b)),
+                                  if (sum(is.na(b)) == 1) "y has" else "ies have", paste(utils::head(dl[is.na(b)], 5), collapse = ", ")))
+        } else {
+          n <- table(b)
+          for (k in names(n)[n < 2]) errs <- c(errs, sprintf("%s: batch %s has %d library; decontam needs at least 2 per batch", id, k, n[[k]]))
+          for (k in setdiff(names(n), unique(b[ctl])))
+            warns <- c(warns, sprintf("%s: batch %s has no negative control: decontam's prevalence test is not scored in it (frequency only)", id, k))
+        }
+      }
+    }
   }
   opt <- c(patient = "per-patient checks", batch = "batch checks",
            dna_conc = "decontam combined method (frequency on DNA concentration)")

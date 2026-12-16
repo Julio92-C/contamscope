@@ -30,15 +30,30 @@
 # One column per patient (its libraries summed) and one per control, which has no patient. The
 # prevalence test counts columns, so on its own it answers "in how many libraries?" when the question
 # is "in how many people?" - and a patient who gave 14 libraries then weighs 14 times.
-.collapse_patients <- function(mat, patient, is_control) {
+# With batches, a patient is collapsed within each batch: libraries from different batches are scored
+# against different controls, so they cannot be summed into one column.
+.collapse_patients <- function(mat, patient, is_control, batch = NULL) {
   lib <- colnames(mat)
   key <- ifelse(is_control, paste0(".ctrl:", lib),
                 ifelse(is.na(patient), paste0(".lib:", lib), paste0("p:", patient)))
+  if (!is.null(batch)) key <- ifelse(startsWith(key, "p:"), paste0(key, "@", batch), key)
   u <- unique(key)
   out <- vapply(u, function(k) rowSums(mat[, key == k, drop = FALSE]), numeric(nrow(mat)))
   if (!is.matrix(out)) out <- matrix(out, nrow = nrow(mat))
   dimnames(out) <- list(rownames(mat), u)
-  list(mat = out, is_control = startsWith(u, ".ctrl:"))
+  list(mat = out, is_control = startsWith(u, ".ctrl:"),
+       batch = if (is.null(batch)) NULL else batch[match(u, key)])
+}
+
+# decontam stops on a batch with fewer than two libraries (after dropping empty ones) and cannot use a
+# library with no batch; say which batch, before decontam does in its own words.
+.check_batches <- function(mat, batch, what) {
+  if (anyNA(batch)) stop("cs_decontam_flags: ", sum(is.na(batch)), " ", what, " librar",
+                         if (sum(is.na(batch)) == 1) "y has" else "ies have", " no batch", call. = FALSE)
+  n <- table(batch[colSums(mat) > 0])
+  small <- names(n)[n < 2]
+  if (length(small)) stop("cs_decontam_flags: ", paste(sprintf("batch %s has %d library", small, n[small]), collapse = "; "),
+                          " with reads among the ", what, " libraries; decontam needs at least 2 per batch", call. = FALSE)
 }
 
 .fisher2 <- function(a, b) ifelse(is.na(b), a, ifelse(is.na(a), b,
@@ -49,31 +64,46 @@
 # Prevalence is also run over patient-collapsed columns, so both units are always reported; `unit`
 # decides which one `contaminant` follows. Frequency stays per library - it regresses on each
 # library's DNA concentration, which is a property of the library, not a count of anything.
+# With `batch` (one label per library), each batch is scored against its own controls and the per-batch
+# p-values are joined by `batch_combine` (decontam's batch and batch.combine). A batch without controls
+# gives no prevalence evidence; its libraries still enter the frequency test.
 cs_decontam_flags <- function(mat, is_control, conc = NULL, method = c("prevalence", "combined"),
-                              threshold = 0.1, patient = NULL, unit = c("library", "patient")) {
+                              threshold = 0.1, patient = NULL, unit = c("library", "patient"),
+                              batch = NULL, batch_combine = "minimum") {
   method <- match.arg(method); unit <- match.arg(unit)
   keep <- rowSums(mat) > 0
   mat <- mat[keep, , drop = FALSE]
-  p_prev <- suppressWarnings(.is_contaminant(mat, neg = is_control, method = "prevalence",
-                                                  threshold = threshold))
+  bargs <- function(b) if (is.null(b)) list() else list(batch = as.character(b), batch.combine = batch_combine)
+  if (!is.null(batch)) .check_batches(mat, batch, "decontam")
+  p_prev <- suppressWarnings(do.call(.is_contaminant, c(list(mat, neg = is_control, method = "prevalence",
+                                                             threshold = threshold), bargs(batch))))
   p_freq <- rep(NA_real_, nrow(mat))
   if (method == "combined") {
     if (!.can_combine(conc, is_control)) stop("cs_decontam_flags: the combined method needs a DNA concentration for at least 3 sample libraries")
     use <- !is_control & !is.na(conc) & conc > 0
     sub <- mat[, use, drop = FALSE]
     ok <- rowSums(sub) > 0
-    if (any(ok)) p_freq[ok] <- suppressWarnings(.is_contaminant(sub[ok, , drop = FALSE], conc = conc[use],
-                                                                    method = "frequency", threshold = threshold))
+    if (!is.null(batch) && any(ok))
+      .check_batches(sub[ok, , drop = FALSE], batch[use], "frequency-test (samples with a DNA concentration)")
+    if (any(ok)) p_freq[ok] <- suppressWarnings(do.call(.is_contaminant, c(list(sub[ok, , drop = FALSE], conc = conc[use],
+                                                        method = "frequency", threshold = threshold),
+                                                        bargs(if (is.null(batch)) NULL else batch[use]))))
   }
   p_prev_pat <- rep(NA_real_, nrow(mat))
   prev_cp <- rep(NA_integer_, nrow(mat)); prev_sp <- rep(NA_integer_, nrow(mat))
   if (!is.null(patient) && nrow(mat)) {
-    cp <- .collapse_patients(mat, patient, is_control)
-    # the collapsed table must keep both arms, and two sample columns is the least decontam can use
-    if (any(cp$is_control) && sum(!cp$is_control) >= 2) {
+    cp <- .collapse_patients(mat, patient, is_control, batch)
+    # the collapsed table must keep both arms, and two sample columns is the least decontam can use;
+    # with batches, every batch needs two columns with reads, or the per-patient score is left empty
+    nb <- if (is.null(cp$batch)) NULL else table(cp$batch[colSums(cp$mat) > 0])
+    batches_ok <- is.null(nb) || all(nb >= 2)
+    if (!batches_ok) warning("cs_decontam_flags: per-patient prevalence not scored - batch(es) ",
+                             paste(names(nb)[nb < 2], collapse = ", "),
+                             " have fewer than 2 columns after collapsing patients", call. = FALSE)
+    if (any(cp$is_control) && sum(!cp$is_control) >= 2 && batches_ok) {
       ok <- rowSums(cp$mat) > 0
-      if (any(ok)) p_prev_pat[ok] <- suppressWarnings(.is_contaminant(cp$mat[ok, , drop = FALSE],
-        neg = cp$is_control, method = "prevalence", threshold = threshold))
+      if (any(ok)) p_prev_pat[ok] <- suppressWarnings(do.call(.is_contaminant, c(list(cp$mat[ok, , drop = FALSE],
+        neg = cp$is_control, method = "prevalence", threshold = threshold), bargs(cp$batch))))
       prev_cp <- rowSums(cp$mat[, cp$is_control, drop = FALSE] > 0)
       prev_sp <- rowSums(cp$mat[, !cp$is_control, drop = FALSE] > 0)
     }
@@ -96,7 +126,8 @@ cs_decontam_flags <- function(mat, is_control, conc = NULL, method = c("prevalen
     rk <- cs_rank(inp$table, lv, inp$libs)
     if (nrow(rk) == 0) next
     fl <- cs_decontam_flags(rk, inp$is_control, inp$conc, method, inp$threshold,
-                            patient = inp$patient, unit = inp$unit %||% "library")
+                            patient = inp$patient, unit = inp$unit %||% "library",
+                            batch = inp$batch, batch_combine = inp$batch_combine %||% "minimum")
     fl$level <- lv
     out[[lv]] <- fl
   }
@@ -129,7 +160,9 @@ cs_decontam_flags <- function(mat, is_control, conc = NULL, method = c("prevalen
   flags <- NULL; removed <- character(0)
   # what decontam scores: the table after the read minimum and removed genera, on the decontam libraries
   inp <- list(table = rm_genera(min_taxon(prok(tab))), libs = dlibs, is_control = is_c, conc = conc,
-              patient = pat, unit = dc$unit %||% "library", levels = dc$levels, threshold = dc$threshold)
+              patient = pat, unit = dc$unit %||% "library", levels = dc$levels, threshold = dc$threshold,
+              batch = if (isTRUE(dc$batch)) as.character(s$batch[match(dlibs, s$sample_code)]) else NULL,
+              batch_combine = dc$batch_combine)
   if (method == "precomputed") {
     dec <- attr(tab, "decontaminated")
     if (is.null(dec)) stop(id, ": decontam method 'precomputed' needs a decontaminated table (adapter option decontaminated: true)", call. = FALSE)

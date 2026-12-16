@@ -225,6 +225,8 @@ cs_findings <- function(project) {
     dcc <- .decontam_cfg(cfg, id)
     if (!is.null(dcc$threshold)) add(sprintf("config|decontam|%s|threshold", id), dcc$threshold, "config", "setting", id)
     if (!is.null(dcc$unit)) add(sprintf("config|decontam|%s|unit", id), dcc$unit, "config", "setting", id)
+    add(sprintf("config|decontam|%s|batch", id), isTRUE(dcc$batch), "config", "setting", id)
+    if (isTRUE(dcc$batch)) add(sprintf("config|decontam|%s|batch_combine", id), dcc$batch_combine, "config", "setting", id)
   }
   out
 }
@@ -278,6 +280,7 @@ cs_write <- function(project, dir) {
   dec <- lapply(stats::setNames(ids, ids), function(i) {
     d <- .decontam_cfg(cfg, i)
     list(method = project$filtered[[i]]$method, threshold = d$threshold, unit = d$unit,
+         batch = isTRUE(d$batch), batch_combine = if (isTRUE(d$batch)) d$batch_combine else NULL,
          levels = I(as.character(d$levels)),
          libraries = if (is.null(d$libraries)) NULL else I(as.character(unlist(d$libraries))))
   })

@@ -6,7 +6,7 @@
   filter = list(min_reads_taxon = 10, min_lib_reads = 70, remove_genera = character(0),
                 remove_species = character(0),
                 decontam = list(method = "auto", threshold = 0.1, levels = "genus", libraries = "groups",
-                                unit = "library")),
+                                unit = "library", batch = FALSE, batch_combine = "minimum")),
   enrichment_fold = 5, top_n = 10, high_load = 0.1, fold_change = 2, seed = 1,
   out_dir = "results/contamscope", verify = list(),
   labels = list(sample = "sample", samples = "samples", control = "control", controls = "controls"),
@@ -17,6 +17,10 @@
 # Which column the prevalence test counts: one per library, or one per patient. Both are always
 # reported; this picks the one the removal follows.
 .DECONTAM_UNITS <- c("library", "patient")
+# With batch: true each processing batch is scored against its own controls (decontam's batch argument),
+# and the per-batch p-values are joined: minimum (decontam's default: a taxon flagged in any one batch),
+# product, or fisher.
+.BATCH_COMBINE <- c("minimum", "product", "fisher")
 
 .LABEL_KEYS <- c("sample", "samples", "control", "controls")
 
@@ -101,6 +105,13 @@ cs_path <- function(cfg, p) {
   if (length(d$unit) != 1 || !d$unit %in% .DECONTAM_UNITS)
     stop("cs_config: decontam unit '", paste(d$unit, collapse = ", "), "' for ", id,
          " is not one of ", paste(.DECONTAM_UNITS, collapse = ", "))
+  d$batch <- d$batch %||% FALSE
+  if (!is.logical(d$batch) || length(d$batch) != 1 || is.na(d$batch))
+    stop("cs_config: decontam batch for ", id, " must be true or false")
+  d$batch_combine <- as.character(d$batch_combine %||% "minimum")
+  if (length(d$batch_combine) != 1 || !d$batch_combine %in% .BATCH_COMBINE)
+    stop("cs_config: decontam batch_combine '", paste(d$batch_combine, collapse = ", "), "' for ", id,
+         " is not one of ", paste(.BATCH_COMBINE, collapse = ", "))
   d
 }
 
