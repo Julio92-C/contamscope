@@ -55,7 +55,7 @@ adapt_biom <- function(x, cfg) {
   m
 }
 
-.ampliseq_dada2_table <- function(asv, tax) {
+.ampliseq_dada2_table <- function(asv, tax, collapse = TRUE) {
   m <- .asv_matrix(asv)
   t <- tax[match(asv$ASV_ID, tax$ASV_ID), , drop = FALSE]
   sp <- if ("Species" %in% names(t)) t$Species else if ("Species_exact" %in% names(t)) t$Species_exact else NA
@@ -64,8 +64,13 @@ adapt_biom <- function(x, cfg) {
   li <- data.frame(domain = t$Kingdom, phylum = t$Phylum, class = t$Class, order = t$Order, family = t$Family,
                    genus = g, species = species, stringsAsFactors = FALSE)
   li$domain[is.na(.clean_names(li$phylum))] <- "unassigned"       # kingdom-only = unassigned (mostly host)
-  cs_collapse(cs_table(m, li))
+  .maybe_collapse(cs_table(m, li), collapse)
 }
+
+# ASVs sharing a lineage are merged into one row, unless decontam scores ASVs (levels: asv): then every ASV
+# stays its own row, so a contaminant variant can be removed without the other variants of its taxon
+.maybe_collapse <- function(tab, collapse) if (collapse) cs_collapse(tab) else tab
+.keep_asvs <- function(x, cfg) "asv" %in% .decontam_cfg(cfg, x$id)$levels
 
 .ampliseq_files <- function(x, cfg, default_tax) {
   base <- cs_path(cfg, x$path)
@@ -85,10 +90,11 @@ adapt_biom <- function(x, cfg) {
 adapt_ampliseq_dada2 <- function(x, cfg) {
   f <- .ampliseq_files(x, cfg, "dada2/ASV_tax_species.user.tsv")
   tax <- .read_tsv(f$taxf, c("ASV_ID", "Kingdom", "Phylum", "Class", "Order", "Family", "Genus"), "DADA2 taxonomy")
-  .attach_decontaminated(.ampliseq_dada2_table(f$asv, tax), x, f, function(a) .ampliseq_dada2_table(a, tax))
+  co <- !.keep_asvs(x, cfg)
+  .attach_decontaminated(.ampliseq_dada2_table(f$asv, tax, co), x, f, function(a) .ampliseq_dada2_table(a, tax, co))
 }
 
-.ampliseq_kraken2_table <- function(asv, tax, taxf) {
+.ampliseq_kraken2_table <- function(asv, tax, taxf, collapse = TRUE) {
   m <- .asv_matrix(asv)
   t <- tax[match(asv$ASV_ID, tax$ASV_ID), , drop = FALSE]
   codes <- c("D", "P", "C", "O", "F", "G", "S")
@@ -105,14 +111,15 @@ adapt_ampliseq_dada2 <- function(x, cfg) {
     li <- as.data.frame(t[, codes], stringsAsFactors = FALSE)
   }
   names(li) <- CS_RANKS
-  cs_collapse(cs_table(m, li))
+  .maybe_collapse(cs_table(m, li), collapse)
 }
 
 adapt_ampliseq_kraken2 <- function(x, cfg) {
   f <- .ampliseq_files(x, cfg, "kraken2/ASV_tax.*.kraken2.tsv")
   tax <- .read_tsv(f$taxf, "ASV_ID", "Kraken2 taxonomy")
-  .attach_decontaminated(.ampliseq_kraken2_table(f$asv, tax, f$taxf), x, f,
-                         function(a) .ampliseq_kraken2_table(a, tax, f$taxf))
+  co <- !.keep_asvs(x, cfg)
+  .attach_decontaminated(.ampliseq_kraken2_table(f$asv, tax, f$taxf, co), x, f,
+                         function(a) .ampliseq_kraken2_table(a, tax, f$taxf, co))
 }
 
 # ---- EPI2ME wf-16s -----------------------------------------------------------------------------------

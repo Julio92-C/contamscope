@@ -136,3 +136,29 @@ test_that("a full run with ASV-level decontam and SCRuB passes the independent v
   for (id in names(p$filtered)) expect_true(sprintf("%s|steps|SCRuB|pct", id) %in% p$verify$id, info = id)
   expect_true(any(grepl("|scrub_only_removes", p$verify$id, fixed = TRUE)))
 })
+
+test_that("the ampliseq adapters keep each ASV as its own row when decontam scores ASVs", {
+  d <- withr::local_tempdir()
+  src <- file.path(fx_dir(), "amp")
+  dir.create(file.path(d, "amp", "dada2"), recursive = TRUE)
+  file.copy(file.path(fx_dir(), "samples.tsv"), d)
+  asv <- readLines(file.path(src, "dada2", "ASV_table.tsv"))
+  tax <- readLines(file.path(src, "dada2", "ASV_tax_species.user.tsv"))
+  # a5: a second Staphylococcus hominis variant, found only in the controls
+  writeLines(c(asv, "a5\t0\t0\t0\t0\t60\t50"), file.path(d, "amp", "dada2", "ASV_table.tsv"))
+  writeLines(c(tax, sub("^a1\t", "a5\t", tax[grepl("^a1\t", tax)])), file.path(d, "amp", "dada2", "ASV_tax_species.user.tsv"))
+  amp <- list(id = "amp", platform = "P1", adapter = "ampliseq_dada2", path = "amp")
+  cfg_for <- function(levels) {
+    y <- list(project = "fx", sample_sheet = "samples.tsv",
+              columns = list(sample_code = "code", group = "grp", is_control = "ctrl", patient = "pt", batch = "bt", dna_conc = "dna"),
+              groups = c("N", "T"), classifications = list(amp),
+              filter = list(min_reads_taxon = 1, min_lib_reads = 10, decontam = list(levels = as.list(levels))))
+    f <- file.path(d, paste0("cfg_", paste(levels, collapse = "_"), ".yml")); yaml::write_yaml(y, f); f
+  }
+  ta <- cs_read(cfg_for("asv"))$tables$amp
+  expect_true(all(c("a1", "a5") %in% rownames(ta$counts)))
+  expect_equal(ta$lineage["a1", "species"], ta$lineage["a5", "species"])
+  tg <- cs_read(cfg_for("genus"))$tables$amp
+  expect_false(any(c("a1", "a5") %in% rownames(tg$counts)))     # merged by lineage, as before
+  expect_equal(sum(tg$counts), sum(ta$counts))
+})
