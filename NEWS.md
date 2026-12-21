@@ -1,3 +1,8 @@
+# contamscope 0.2.1
+
+* Fixes the SCRuB repository path (`Shenhav-and-Korem-labs/SCRuB`) in `Remotes:`, in `cs_check`'s message and in
+  the docs. With the wrong path, `remotes::install_github()` of 0.2.0 failed.
+
 # contamscope 0.2.0
 
 ## Breaking changes
@@ -20,7 +25,7 @@
 * ASV-level decontam (`levels: [asv]`): a contaminant variant is removed while the rest of its genus stays. The
   ampliseq adapters keep each ASV as its own row when ASV-level scoring is requested.
 * Optional SCRuB step after decontam (`filter$scrub`), run within each batch. SCRuB is a suggested package:
-  `remotes::install_github("korem-lab/SCRuB")`.
+  `remotes::install_github("Shenhav-and-Korem-labs/SCRuB")`.
 * Per-group depth floor: `min_lib_reads` takes one number or one per group.
 * `remove_species` beside `remove_genera`.
 * Paired tests: `cs_confound` re-tests each statement within the patients who gave both groups (`paired.csv`),
