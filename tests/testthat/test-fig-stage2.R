@@ -182,3 +182,24 @@ test_that("the species figure is per group, patient-weighted, and sums to 100% p
   expect_false(any(d$species == .CS_OTHER_NAME & d$pct == 0))
   expect_s3_class(sp$plot(d, list(cfg = p$config, pal = cs_palette(p), all = d, legend_ncol = 1)), "ggplot")
 })
+
+test_that("species_unassigned: drop leaves out reads above species rank and still sums to 100% per group", {
+  amp <- list(id = "amp", platform = "P1", adapter = "ampliseq_dada2", path = "amp")
+  p <- cs_summary(cs_decontam(cs_filter(cs_read(fx_config(list(amp))))))
+  skip_if_not(.has_species(p), "the amplicon fixture has no species rank")
+  shown <- .spec_14()$data(p, "amp")
+  skip_if_not(any(shown$species == "unassigned"), "no unassigned reads in the fixture")
+  p$config$species_unassigned <- "drop"
+  d <- .spec_14()$data(p, "amp")
+  expect_false(any(d$species == "unassigned"))
+  for (g in unique(d$group)) expect_equal(sum(d$pct[d$group == g]), 100, tolerance = 1e-6, info = g)
+  expect_match(.spec_14()$caption(d, list(sample = "sample"), p$config), "not counted")
+  # a library whose reads are all above species rank is left out, not averaged in as zero
+  fo <- p$filtered$amp; li <- fo$filt$lineage; lib1 <- p$summary$amp$libs[1]
+  fo$filt$counts[!is.na(li$species), lib1] <- 0
+  p$filtered$amp <- fo
+  d0 <- .spec_14()$data(p, "amp")
+  for (g in unique(d0$group)) expect_equal(sum(d0$pct[d0$group == g]), 100, tolerance = 1e-6, info = g)
+  d11 <- .spec_11()$data(p, "amp")
+  expect_false(any(d11$species == "unassigned"))
+})

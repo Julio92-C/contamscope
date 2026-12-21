@@ -143,11 +143,31 @@ cs_palette <- function(project) {
 .panel_grid <- function(n) if (n == 1) c(1, 1) else if (n == 2) c(1, 2) else c(2, 2)
 .fig_size <- function(n) { g <- .panel_grid(n); c(6.5 * g[2], 5.5 * g[1]) }   # width, height in inches
 
+# Height (cm) of a plot's legend as drawn at the top, or 0 when it has none. Every panel of a figure
+# shares the scale limits, so the first panel's legend is the figure's legend.
+.legend_height_cm <- function(p) {
+  g <- ggplot2::ggplotGrob(p + ggplot2::theme(legend.position = "top"))
+  k <- grep("^guide-box", g$layout$name)
+  if (!length(k)) return(0)
+  h <- vapply(k, function(i) grid::convertHeight(grid::grobHeight(g$grobs[[i]]), "cm", valueOnly = TRUE), 0)
+  max(h, 0)
+}
+
+# Panels A-D with one shared legend in its own row above them, so each panel's title (the
+# classification) sits directly over its plot instead of being separated from it by the legend.
+# guide_area() takes no tag, so the tags still run A, B, C, D over the panels.
 .assemble <- function(plots, title, tags) {
   g <- .panel_grid(length(plots))
-  patchwork::wrap_plots(plots, nrow = g[1], ncol = g[2], guides = "collect") +
-    patchwork::plot_annotation(title = title, tag_levels = list(tags),
-      theme = ggplot2::theme(plot.title = ggplot2::element_text(hjust = 0.5, face = "bold", size = 14))) &
+  ann <- patchwork::plot_annotation(title = title, tag_levels = list(tags),
+    theme = ggplot2::theme(plot.title = ggplot2::element_text(hjust = 0.5, face = "bold", size = 14)))
+  h <- .legend_height_cm(plots[[1]])
+  if (h <= 0)
+    return(patchwork::wrap_plots(plots, nrow = g[1], ncol = g[2]) + ann)
+  slot <- c(LETTERS[1 + seq_along(plots)], rep("#", prod(g) - length(plots)))     # A = the legend row
+  rows <- vapply(seq_len(g[1]), function(r) paste(slot[(r - 1) * g[2] + seq_len(g[2])], collapse = ""), "")
+  patchwork::wrap_plots(c(list(patchwork::guide_area()), plots),
+                        design = paste(c(strrep("A", g[2]), rows), collapse = "\n"), guides = "collect",
+                        heights = grid::unit(c(h + 0.3, rep(1, g[1])), c("cm", rep("null", g[1])))) + ann &
     ggplot2::theme(legend.position = "top")
 }
 

@@ -9,6 +9,9 @@
                                 unit = "library", batch = FALSE, batch_combine = "minimum"),
                 scrub = list(enabled = FALSE, batch = FALSE)),
   enrichment_fold = 5, top_n = 10, high_load = 0.1, fold_change = 2, seed = 1,
+  # species figures: reads the classifier left above species rank shown as 'unassigned' (show), or left
+  # out so that the shares are of the reads assigned to a species (drop)
+  species_unassigned = "show",
   out_dir = "results/contamscope", verify = list(),
   labels = list(sample = "sample", samples = "samples", control = "control", controls = "controls"),
   palette = list(), group_colours = list())
@@ -87,6 +90,8 @@ cs_config <- function(path) {
                           " (allowed: ", paste(.COMPARISON_KEYS, collapse = ", "), ")")
   }
   if (length(cfg$groups) < 2) stop("cs_config: at least two groups are needed")
+  if (!identical(length(cfg$species_unassigned), 1L) || !cfg$species_unassigned %in% c("show", "drop"))
+    stop("cs_config: species_unassigned must be 'show' or 'drop'")
   .check_figure_cfg(cfg)
   ids <- vapply(cfg$classifications, function(x) as.character(x$id %||% ""), "")
   if (any(!nzchar(ids))) stop("cs_config: every classification needs an 'id'")

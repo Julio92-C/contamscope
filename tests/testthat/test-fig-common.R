@@ -58,6 +58,30 @@ test_that("panel chunks, grid, titles and file-safe names", {
   expect_gt(file.size(f), 1000)
 })
 
+test_that("the shared legend gets its own row above the panels, and the tags still run over the panels", {
+  mk <- function(i) ggplot2::ggplot(data.frame(x = c("a", "b"), y = 1:2, f = c("g1", "g2")),
+                                    ggplot2::aes(.data$x, .data$y, fill = .data$f)) + ggplot2::geom_col() +
+    ggplot2::ggtitle(paste("panel", i))
+  expect_gt(.legend_height_cm(mk(1)), 0)
+  no_legend <- ggplot2::ggplot(data.frame(x = 1, y = 1), ggplot2::aes(.data$x, .data$y)) + ggplot2::geom_point()
+  expect_equal(.legend_height_cm(no_legend), 0)
+  fig <- .assemble(lapply(1:4, mk), "T", LETTERS[1:4])
+  expect_s3_class(fig$patches$plots[[1]], "guide_area")              # the legend row comes first
+  f <- tempfile(fileext = ".png")
+  ggplot2::ggsave(f, fig, width = 6, height = 5, dpi = 72, bg = "white")
+  expect_gt(file.size(f), 1000)
+  # three panels in a 2 x 2 grid leave one cell empty rather than failing
+  ggplot2::ggsave(f, .assemble(lapply(1:3, mk), "T", LETTERS[1:3]), width = 6, height = 5, dpi = 72, bg = "white")
+  expect_gt(file.size(f), 1000)
+})
+
+test_that("species_unassigned only accepts show or drop", {
+  amp <- list(id = "amp", platform = "P1", adapter = "ampliseq_dada2", path = "amp")
+  expect_error(cs_config(fx_config(list(amp), list(species_unassigned = "hide"))), "species_unassigned")
+  expect_equal(cs_config(fx_config(list(amp), list(species_unassigned = "drop")))$species_unassigned, "drop")
+  expect_equal(cs_config(fx_config(list(amp)))$species_unassigned, "show")
+})
+
 test_that("panel titles are unique within a platform; the id is added only for a clash", {
   cl <- function(plat, a, r) list(platform = plat, classifier = a, reference = r)
   cfg <- list(classifications = list(x1 = cl("S", "A", "R1"), x2 = cl("S", "A", "R1"), x3 = cl("S", "B", "R1"),

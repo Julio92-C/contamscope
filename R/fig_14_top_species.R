@@ -1,9 +1,10 @@
 .spec_14 <- function() list(
   id = "14", name = "top_species", stage = 2,
   title = "Top species per group ({sample} libraries)",
-  caption = function(d, labs) paste0("Mean relative abundance per group of ", labs$sample,
-    " libraries at species level: the top species of each group; the rest are grouped as Other, and reads",
-    " the classifier left without a species as unassigned. Each patient's libraries are averaged before the",
+  caption = function(d, labs, cfg) paste0("Mean relative abundance per group of ", labs$sample,
+    " libraries at species level: the top species of each group; the rest are grouped as Other; ",
+    sub("reads without a species as unassigned", "reads the classifier left without a species as unassigned",
+        .unassigned_note(cfg)), ". Each patient's libraries are averaged before the",
     " group mean, as elsewhere in this report. Figure 05 is the same view at genus level."),
   applies = function(project) if (.has_species(project)) NULL else "no species rank in any classification",
   data = function(project, id) {
@@ -11,16 +12,20 @@
     cfg <- project$config; N <- cfg$top_n; G <- cfg$groups
     libs <- sm$libs
     if (!length(libs)) return(data.frame())
-    li <- fo$filt$lineage
-    sp <- ifelse(is.na(li$species), "unassigned", li$species)
-    m <- rowsum(fo$filt$counts[, libs, drop = FALSE], sp)
+    li <- fo$filt$lineage; k <- .species_rows(cfg, li)
+    sp <- ifelse(is.na(li$species[k]), "unassigned", li$species[k])
+    m <- rowsum(fo$filt$counts[k, libs, drop = FALSE], sp)
     m <- m[rowSums(m) > 0, , drop = FALSE]
     if (!nrow(m)) return(data.frame())
+    # a library with no reads at species rank (possible once unassigned reads are left out) has no
+    # species composition: leave it out rather than average it in as zeros
+    has <- colSums(m) > 0
+    libs <- libs[has]; grp <- sm$grp[has]; m <- m[, has, drop = FALSE]
     rel <- cs_rel(m)
     pat <- project$samples$patient[match(libs, project$samples$sample_code)]
     out <- list()
     for (g in G) {
-      l <- libs[sm$grp %in% g]
+      l <- libs[grp %in% g]
       if (!length(l)) next
       pm <- .by_patient(rel, l, pat[match(l, libs)])
       mr <- rowMeans(pm)
