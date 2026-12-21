@@ -1,6 +1,6 @@
 Package: contamscope
 Title: Exploratory Taxonomy and Contaminant Assessment for Low-Biomass Microbiome Data
-Version: 0.2.0
+Version: 0.2.1
 Authors@R: person("Julio C.", "Ortega Cambara", email = "juliocesar921016@gmail.com", role = c("aut", "cre"))
 Description: Reads taxonomic profiles from several pipelines into one format, applies one filter,
     assesses negative controls with decontam, summarises composition along sample groups and checks
@@ -10,7 +10,7 @@ Encoding: UTF-8
 Depends: R (>= 4.3)
 Imports: decontam, vegan, yaml, jsonlite, stats, utils, tools, grid, ggplot2, patchwork
 Suggests: testthat (>= 3.0.0), withr, SCRuB
-Remotes: korem-lab/SCRuB
+Remotes: Shenhav-and-Korem-labs/SCRuB
 biocViews:
 URL: https://github.com/Julio92-C/contamscope
 BugReports: https://github.com/Julio92-C/contamscope/issues

@@ -49,7 +49,7 @@ cs_check <- function(project) {
   sc <- cfg$filter$scrub
   if (isTRUE(sc$enabled)) {
     if (!requireNamespace("SCRuB", quietly = TRUE))
-      errs <- c(errs, "filter$scrub needs the SCRuB package (remotes::install_github('korem-lab/SCRuB'))")
+      errs <- c(errs, "filter$scrub needs the SCRuB package (remotes::install_github('Shenhav-and-Korem-labs/SCRuB'))")
     pre <- names(project$tables)[vapply(names(project$tables), function(i) .decontam_cfg(cfg, i)$method == "precomputed", TRUE)]
     for (i in pre) errs <- c(errs, sprintf("%s: SCRuB cannot run on a precomputed (already decontaminated) table", i))
     if (isTRUE(sc$batch)) {

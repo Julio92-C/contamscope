@@ -92,14 +92,14 @@ flowchart LR
 ```r
 # a released version (decontam comes from Bioconductor, so set its repositories first)
 options(repos = BiocManager::repositories())
-remotes::install_github("Julio92-C/contamscope@v0.2.0")
+remotes::install_github("Julio92-C/contamscope@v0.2.1")
 
 # or from a downloaded release tarball (Releases page) or a clone of the repo:
 install.packages(c("yaml", "jsonlite", "vegan", "ggplot2", "patchwork")); BiocManager::install("decontam")
-install.packages("contamscope_0.2.0.tar.gz", repos = NULL, type = "source")   # or "." from the repo folder
+install.packages("contamscope_0.2.1.tar.gz", repos = NULL, type = "source")   # or "." from the repo folder
 ```
 
-The optional SCRuB step needs `remotes::install_github("korem-lab/SCRuB")`. Changes between versions are in
+The optional SCRuB step needs `remotes::install_github("Shenhav-and-Korem-labs/SCRuB")`. Changes between versions are in
 [NEWS.md](NEWS.md).
 
 The verification, the report draft and the rounds use Python through [uv](https://docs.astral.sh/uv/)

@@ -218,7 +218,7 @@ cs_decontam_flags <- function(mat, is_control, conc = NULL, method = c("prevalen
 # batches without a control or a sample are left as they are.
 .scrub_table <- function(tab, libs, is_control, batch, seed) {
   if (!requireNamespace("SCRuB", quietly = TRUE))
-    stop("filter$scrub needs the SCRuB package (remotes::install_github('korem-lab/SCRuB'))", call. = FALSE)
+    stop("filter$scrub needs the SCRuB package (remotes::install_github('Shenhav-and-Korem-labs/SCRuB'))", call. = FALSE)
   m <- tab$counts
   b <- if (is.null(batch)) rep("all", length(libs)) else batch
   have <- libs %in% colnames(m)
