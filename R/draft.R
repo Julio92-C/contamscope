@@ -191,7 +191,7 @@ cs_draft_source <- function(project, dir, figures = file.path(dir, "figures"), o
          top = sprintf("%s among the top %s genera of %s", gn, tk("config|top_n"), ref),
          dominance = sprintf("%s more dominated by its top %s genera than any other group", r$group, tk("config|top_n")),
          fold = sprintf("%s at least %sx higher in %s than in %s", gn, tk("config|fold_change"), r$group, ref),
-         subset = sprintf("more %s than %s libraries carry > %s %s", r$group, ref, tk("config|high_load", ".0%"), gn),
+         subset = sprintf("more %s than %s patients average > %s %s", r$group, ref, tk("config|high_load", ".0%"), gn),
          fallback)
 }
 

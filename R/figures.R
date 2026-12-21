@@ -3,7 +3,7 @@
 # Every .spec_NN() defined in the package, in figure order
 .cs_figure_specs <- function() {
   ns <- environment(.cs_figure_specs)
-  f <- sprintf(".spec_%02d", 1:13)
+  f <- sprintf(".spec_%02d", 1:15)
   f <- f[vapply(f, exists, logical(1), envir = ns, inherits = FALSE)]
   lapply(f, function(x) get(x, envir = ns)())
 }

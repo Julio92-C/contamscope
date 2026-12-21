@@ -39,7 +39,10 @@
       if (.holds(c(st, type = "fold"), smi, cfg))
         add("fold", gn, g, sprintf("%s at least %gx higher in %s than in %s", gn, cfg$fold_change, g, ref))
       if (.holds(c(st, type = "subset"), smi, cfg))
-        add("subset", gn, g, sprintf("more %s than %s libraries carry > %g%% %s", g, ref, 100 * cfg$high_load, gn))
+        # "average", not "carry": high_load_share is now the share of patients whose own mean across
+        # their libraries clears the cut. The per-patient check re-tests the looser reading - a
+        # patient counts if any single library clears it - so the two must not read the same.
+        add("subset", gn, g, sprintf("more %s than %s patients average > %g%% %s", g, ref, 100 * cfg$high_load, gn))
     }
   }
   out

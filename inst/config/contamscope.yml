@@ -36,10 +36,15 @@ filter:
   decontam:
     method: auto                      # auto | prevalence | combined | precomputed | none
     threshold: 0.1
-    levels: [genus]                   # genus and/or species
-    libraries: groups                 # groups (grouped tissue + controls) or all (every sample-sheet library)
+    levels: [genus]                   # asv (the table's own rows), genus and/or species
+    libraries: groups                 # groups (grouped samples + controls) or all (every sample-sheet library)
+    batch: false                      # true: score each batch (columns$batch) against its own controls
+    batch_combine: minimum            # joins the per-batch p-values: minimum (flagged in any batch), product, fisher
+  scrub:                              # SCRuB after decontam (needs the SCRuB package; not for precomputed tables)
+    enabled: false
+    batch: false                      # true: each batch against its own controls; batches without one are left as they are
 
-enrichment_fold: 5                    # tissue-enriched: group mean >= fold x control mean
+enrichment_fold: 5                    # sample-enriched: group mean >= fold x control mean
 top_n: 10
 high_load: 0.1                        # a library carries a 'high load' of a genus above this share
 fold_change: 2                        # change between groups counted as a finding
@@ -49,8 +54,8 @@ verify: {}                            # e.g. {python: "uv run --with pandas pyth
 
 # figures (cs_figures) — all optional
 labels:                               # the words used in every figure title, axis, legend and caption
-  sample: sample                      # e.g. tissue, BAL, stool
-  samples: samples                    # e.g. tissue libraries
+  sample: sample                      # e.g. airway sample, BAL, stool
+  samples: samples                    # e.g. airway samples, BAL libraries
   control: control                    # e.g. negative control
   controls: controls                  # e.g. negative controls
 palette: {}                           # pinned taxon colours, quoted: {Streptococcus: "#1F77B4"}

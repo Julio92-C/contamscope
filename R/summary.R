@@ -12,16 +12,20 @@
   zero <- stats::setNames(rep(0, nrow(rel)), rownames(rel))
   groups <- list(); by_group <- list(); top <- list(); beneath <- list(); sets <- list(); rs <- list()
   set.seed(cfg$seed)
-  gn <- table(factor(grp, levels = G))
-  n_min <- min(gn[gn > 0])
+  # Collapse each patient to one column before averaging, so someone who gave nine libraries does not
+  # weigh nine times in their group's composition. Every mean, prevalence and top share below is
+  # therefore per patient; `libraries`, `median_reads` and the detected-genus sets stay per library.
+  pml <- lapply(stats::setNames(G, G), function(g) { l <- a[grp %in% g]; .by_patient(rel, l, pat[match(l, a)]) })
+  np <- vapply(pml, ncol, 0L)
+  n_min <- if (any(np > 0)) min(np[np > 0]) else 0L
   for (g in G) {
     l <- a[grp %in% g]
-    sub <- rel[, l, drop = FALSE]
-    mr <- if (length(l)) rowMeans(sub) else zero
+    pm <- pml[[g]]
+    mr <- if (ncol(pm)) rowMeans(pm) else zero
     sets[[g]] <- rownames(gm)[rowSums(gm[, l, drop = FALSE]) > 0]
     by_group[[g]] <- data.frame(classification = id, group = g, genus = rownames(rel), mean_rel = unname(mr),
-      prevalence = if (length(l)) unname(rowMeans(sub > 0)) else 0,
-      high_load_share = if (length(l)) unname(rowMeans(sub > cfg$high_load)) else 0, stringsAsFactors = FALSE)
+      prevalence = if (ncol(pm)) unname(rowMeans(pm > 0)) else 0,
+      high_load_share = if (ncol(pm)) unname(rowMeans(pm > cfg$high_load)) else 0, stringsAsFactors = FALSE)
     o <- order(-mr)
     k <- seq_len(min(N, length(o)))
     top[[g]] <- data.frame(classification = id, group = g, rank = k, genus = rownames(rel)[o[k]],
@@ -31,21 +35,27 @@
       gb <- rownames(rel)[o[kb]]
       cmb <- ifelse(gb %in% names(cm), cm[gb], 0)
       beneath[[g]] <- data.frame(classification = id, group = g, rank = kb, genus = gb, mean_rel = unname(mr[o[kb]]),
-        control_mean = unname(cmb), tissue_enriched = unname(mr[o[kb]]) > 0 & unname(mr[o[kb]]) >= cfg$enrichment_fold * unname(cmb),
+        control_mean = unname(cmb), sample_enriched = unname(mr[o[kb]]) > 0 & unname(mr[o[kb]]) >= cfg$enrichment_fold * unname(cmb),
         stringsAsFactors = FALSE)
     }
     groups[[g]] <- data.frame(classification = id, group = g, libraries = length(l),
       patients = length(unique(stats::na.omit(pat[grp %in% g]))),
       median_reads = if (length(l)) stats::median(depth[l]) else NA_real_,
       genera = length(sets[[g]]), top_share = sum(utils::head(sort(mr, decreasing = TRUE), N)))
-    if (length(l)) {
-      draws <- replicate(200, sum(utils::head(sort(rowMeans(sub[, sample.int(length(l), n_min), drop = FALSE]),
+    # Draw patients, not libraries, so the interval reflects how much the top share moves when the
+    # people change - the only variation a cohort of this shape has. Drawing with replacement at the
+    # common size n_min gives the smallest group an interval too; sampling it without replacement
+    # would just return the whole group and leave the comparison one-sided.
+    if (ncol(pm) && n_min > 0) {
+      draws <- replicate(200, sum(utils::head(sort(rowMeans(pm[, sample.int(ncol(pm), n_min, replace = TRUE), drop = FALSE]),
                                                      decreasing = TRUE), N)))
-      rs[[g]] <- data.frame(classification = id, group = g, n = n_min, top_share = groups[[g]]$top_share,
+      rs[[g]] <- data.frame(classification = id, group = g, unit = "patient", n = n_min,
+                            top_share = groups[[g]]$top_share,
                             lo = unname(stats::quantile(draws, 0.025)), hi = unname(stats::quantile(draws, 0.975)))
     }
   }
-  allm <- rowMeans(rel); allp <- rowMeans(rel > 0)
+  pall <- .by_patient(rel, a, pat)
+  allm <- rowMeans(pall); allp <- rowMeans(pall > 0)
   core <- Reduce(intersect, sets)
   core_df <- data.frame(classification = rep(id, length(core)), genus = core, mean_rel = unname(allm[core]), prevalence = unname(allp[core]),
                         score = unname(allm[core] * allp[core]), stringsAsFactors = FALSE)
@@ -72,7 +82,8 @@
         csets[[length(csets) + 1]] <- data.frame(classification = id, comparison = cp$id, set = nm, libraries = length(l),
           patients = length(unique(stats::na.omit(pat[a %in% l]))), genera = sum(rowSums(gm[, l, drop = FALSE]) > 0))
         if (length(l)) cgen[[length(cgen) + 1]] <- data.frame(classification = id, comparison = cp$id, set = nm,
-          genus = rownames(rel), mean_rel = unname(rowMeans(rel[, l, drop = FALSE])), stringsAsFactors = FALSE)
+          genus = rownames(rel), mean_rel = unname(rowMeans(.by_patient(rel, l, pat[match(l, a)]))),
+          stringsAsFactors = FALSE)
       }
     }
   }

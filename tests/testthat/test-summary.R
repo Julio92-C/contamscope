@@ -10,9 +10,22 @@ test_that("cs_summary gives groups, top genera, core, beneath, intersections and
   expect_true(all(sm$beneath$rank > p$config$top_n))
   expect_equal(sum(sm$intersections$genera), nrow(sm$rel))
   expect_true(all(sm$resampling$lo <= sm$resampling$hi))
+  # the resampling unit is the patient, so it draws at the smallest group's patient count, and every
+  # group gets an interval - drawing the smallest one without replacement would return it whole
+  expect_equal(unique(sm$resampling$unit), "patient")
+  expect_equal(unique(sm$resampling$n), min(sm$groups$patients))
+  expect_true(all(sm$resampling$lo < sm$resampling$hi))
   bg <- sm$by_group
-  expect_equal(bg$high_load_share[bg$group == "High" & bg$genus == "Haemophilus"], 8 / 24)
+  # P01 gave 8 of High's 24 libraries and is the only patient carrying Haemophilus over the load cut.
+  # Counted by library that is a third of the group; counted by patient it is one person of 17.
+  expect_equal(bg$high_load_share[bg$group == "High" & bg$genus == "Haemophilus"], 1 / 17)
+  hi <- sm$libs[sm$grp == "High"]
+  expect_equal(mean(sm$rel["Haemophilus", hi] > p$config$high_load), 8 / 24)
   expect_true(all(abs(tapply(bg$mean_rel, bg$group, sum) - 1) < 1e-9))
+  # a group mean is a mean over patients: recomputed by hand from P01's own mean and the singletons
+  pat <- p$samples$patient[match(hi, p$samples$sample_code)]
+  expect_equal(bg$mean_rel[bg$group == "High" & bg$genus == "Haemophilus"],
+               mean(tapply(sm$rel["Haemophilus", hi], pat, mean)))
   expect_setequal(sm$comparisons$set, c("Progressive", "Regressive", "Normal (Progressive patients)", "Normal (Regressive patients)"))
 })
 
@@ -39,10 +52,10 @@ test_that("cs_summary stops clearly when no group has libraries", {
   expect_error(cs_summary(p), "short_A_R1")
 })
 
-test_that("genera absent from a group are never tissue-enriched", {
+test_that("genera absent from a group are never sample-enriched", {
   bm <- toy_project("summary")$summary$short_A_R1$beneath
   expect_true(any(bm$mean_rel == 0))
-  expect_false(any(bm$tissue_enriched[bm$mean_rel == 0]))
+  expect_false(any(bm$sample_enriched[bm$mean_rel == 0]))
 })
 
 test_that("cs_summary copes with a classification without controls", {

@@ -5,7 +5,7 @@ test_that("08 equals the engine's beneath-the-dominant table; enriched genera ar
   p <- toy_project("summary")
   b <- p$summary$short_A_R1$beneath; b <- b[b$mean_rel > 0, ]
   d <- .spec_08()$data(p, "short_A_R1")
-  expect_equal(d$genus, b$genus); expect_equal(d$pct, 100 * b$mean_rel); expect_equal(d$enriched, b$tissue_enriched)
+  expect_equal(d$genus, b$genus); expect_equal(d$pct, 100 * b$mean_rel); expect_equal(d$enriched, b$sample_enriched)
   expect_equal(range(d$rank), c(p$config$top_n + 1, max(b$rank)))
   cap <- .fig_caption(.spec_08(), d, .cs_labels(p$config), p$config)
   expect_match(cap, sprintf("ranked %d to %d", min(d$rank), max(d$rank)))
@@ -124,8 +124,12 @@ test_that("cs_figures stage 2 writes every applicable figure and uses the config
   p$config$labels <- list(sample = "BAL", samples = "BAL libraries", control = "blank", controls = "blanks")
   d <- tempfile("figs"); dir.create(d)
   idx <- cs_figures(p, dir = d, stage = 2, verify = FALSE)
-  expect_setequal(unique(idx$id), c("08", "09", "10", "11", "12", "13"))
+  expect_setequal(unique(idx$id), c("08", "09", "10", "11", "12", "13", "14", "15"))
+  # 11 and 14 need a species rank, which the toy has none of; 15 needs cs_confound, which has not run
   expect_equal(idx$status[idx$id == "11"], "skipped")
+  expect_equal(idx$status[idx$id == "14"], "skipped")
+  expect_equal(idx$status[idx$id == "15"], "skipped")
+  expect_match(idx$reason[idx$id == "15"], "cs_confound")
   w <- idx[idx$status == "written", ]
   expect_equal(nrow(w), 9)
   expect_true("12_cross_platform.png" %in% w$file)
@@ -136,4 +140,66 @@ test_that("cs_figures stage 2 writes every applicable figure and uses the config
   ld <- ggplot2::ggplot_build(.spec_10()$plot(d10, ctx_for(p, d10)))$data[[1]]
   g1 <- setdiff(d10$genus, "Other")[1]
   expect_true(pal$colour[pal$rank == "genus" & pal$taxon == g1] %in% ld$fill)
+})
+
+test_that("the variance figure draws one bar per screened variable and names its design", {
+  p <- toy_project("confound")
+  sp <- .spec_15()
+  expect_null(sp$applies(p))
+  d <- sp$data(p, "short_A_R1")
+  v <- p$confound$variance
+  v <- v[v$classification == "short_A_R1", ]
+  expect_setequal(d$variable, v$variable)
+  expect_equal(d$r2[match(v$variable, d$variable)], 100 * v$r2, tolerance = 1e-8)
+  expect_equal(d$p[match(v$variable, d$variable)], v$p)
+  expect_true(all(d$design %in% c("within", "between", "unrestricted")))
+  expect_s3_class(sp$plot(d, list(cfg = p$config, pal = cs_palette(p), all = d, legend_ncol = 1)), "ggplot")
+  # the caption must say the bars do not partition the variance, or a reader will add them up
+  expect_match(.fig_caption(sp, d, .cs_labels(p$config), p$config), "do not partition")
+  # and it must be skipped, not drawn empty, when the screen has not run
+  q <- toy_project("summary")
+  expect_match(sp$applies(q), "cs_confound")
+})
+
+test_that("the species figure is per group, patient-weighted, and sums to 100% per group", {
+  amp <- list(id = "amp", platform = "P1", adapter = "ampliseq_dada2", path = "amp")
+  p <- cs_summary(cs_decontam(cs_filter(cs_read(fx_config(list(amp))))))
+  skip_if_not(.has_species(p), "the amplicon fixture has no species rank")
+  sp <- .spec_14()
+  expect_null(sp$applies(p))
+  d <- sp$data(p, "amp")
+  skip_if(!NROW(d), "no species rows in the fixture")
+  expect_true(all(c("group", "species", "patients", "pct") %in% names(d)))
+  for (g in unique(d$group)) expect_equal(sum(d$pct[d$group == g]), 100, tolerance = 1e-6, info = g)
+  # one column per patient, not per library
+  smi <- p$summary$amp
+  for (g in unique(d$group)) {
+    l <- smi$libs[smi$grp %in% g]
+    pat <- p$samples$patient[match(l, p$samples$sample_code)]
+    expect_equal(unique(d$patients[d$group == g]), length(unique(.pat_key(l, pat))), info = g)
+  }
+  # reads the classifier could not place must stay visible as unassigned, never folded into Other
+  expect_false(any(d$species == .CS_OTHER_NAME & d$pct == 0))
+  expect_s3_class(sp$plot(d, list(cfg = p$config, pal = cs_palette(p), all = d, legend_ncol = 1)), "ggplot")
+})
+
+test_that("species_unassigned: drop leaves out reads above species rank and still sums to 100% per group", {
+  amp <- list(id = "amp", platform = "P1", adapter = "ampliseq_dada2", path = "amp")
+  p <- cs_summary(cs_decontam(cs_filter(cs_read(fx_config(list(amp))))))
+  skip_if_not(.has_species(p), "the amplicon fixture has no species rank")
+  shown <- .spec_14()$data(p, "amp")
+  skip_if_not(any(shown$species == "unassigned"), "no unassigned reads in the fixture")
+  p$config$species_unassigned <- "drop"
+  d <- .spec_14()$data(p, "amp")
+  expect_false(any(d$species == "unassigned"))
+  for (g in unique(d$group)) expect_equal(sum(d$pct[d$group == g]), 100, tolerance = 1e-6, info = g)
+  expect_match(.spec_14()$caption(d, list(sample = "sample"), p$config), "not counted")
+  # a library whose reads are all above species rank is left out, not averaged in as zero
+  fo <- p$filtered$amp; li <- fo$filt$lineage; lib1 <- p$summary$amp$libs[1]
+  fo$filt$counts[!is.na(li$species), lib1] <- 0
+  p$filtered$amp <- fo
+  d0 <- .spec_14()$data(p, "amp")
+  for (g in unique(d0$group)) expect_equal(sum(d0$pct[d0$group == g]), 100, tolerance = 1e-6, info = g)
+  d11 <- .spec_11()$data(p, "amp")
+  expect_false(any(d11$species == "unassigned"))
 })

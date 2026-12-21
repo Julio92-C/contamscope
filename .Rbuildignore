@@ -8,3 +8,4 @@
 ^inst/report/\.venv$
 ^inst/report/\.pytest_cache$
 __pycache__
+^\.git$

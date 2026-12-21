@@ -34,11 +34,15 @@ Compact form for bullets and emails — one line per finding: *Claim + number (c
 
 | Output | Means | Does NOT mean |
 |---|---|---|
+| `sample-enriched` (≥ `enrichment_fold` × the control mean) | more abundant in the samples than in the controls | verified as real — it is a ratio, not a test |
 | `control-dominant` (larger share in controls) | present in the controls; relative shares in low-input controls are inflated | contaminant — never remove on this alone |
+| `shared` (above the control mean, below the fold) | the controls cannot separate it here | either a contaminant or enriched |
 | `p_combined` < threshold | prevalence + DNA-concentration evidence of reagent DNA | — remove (the filter already did) |
 | `rho_dna_conc` **negative** | share falls as DNA rises → reagent-like | — |
-| `rho_dna_conc` **positive** | share rises with DNA → tissue-like; argues *against* contamination | evidence for contamination |
+| `rho_dna_conc` **positive** | share rises with DNA → sample-like; argues *against* contamination | evidence for contamination |
 | genus in controls but not flagged | keep; analyse with and without it (sensitivity) | silent removal |
+
+The three classes are named for the samples, never the specimen type: `sample-enriched` means enriched in whatever the cohort's libraries are (breath, sputum, BAL, stool). Write it with the cohort's own word — "airway-enriched" for a breath-and-sputum cohort — and say which column it came from.
 
 Two platforms disagreeing on the same specimens points to contamination first. Read richness only together with depth (`groups.csv` median_reads).
 

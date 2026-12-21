@@ -9,11 +9,16 @@ test_that(".verdict names robust, platform-only and classification-dependent fin
 test_that("cs_robust finds the planted subset signals and checks them in all classifications", {
   p <- toy_project("robust")
   gr <- p$robust$grid
+  # Planted truth (c), the Haemophilus signal, lives entirely in P01's 8 libraries. Counted by
+  # library it clears the one-in-ten floor (8 of 24); counted by patient it is 1 of 17 and never
+  # becomes a statement at all - the grid now refuses it instead of the per-patient check catching it
+  # afterwards. Planted truth (d), the B4 Escherichia signal, is spread over several patients in that
+  # batch, so it survives patient averaging and is still there to be caught as batch-concentrated.
   h <- gr[gr$type == "subset" & gr$genus == "Haemophilus" & gr$group == "High", ]
-  expect_equal(nrow(h), 1)
-  expect_equal(h$verdict, "robust")
+  expect_equal(nrow(h), 0)
   e <- gr[gr$type == "subset" & gr$genus == "Escherichia" & gr$group == "High", ]
   expect_equal(nrow(e), 1)
+  expect_true(all(grepl("patients average", gr$statement[gr$type == "subset"])))
   expect_true(all(c("short_A_R1", "long_B_R2") %in% names(gr)))
   ag <- p$robust$agreement
   expect_equal(nrow(ag), 8)

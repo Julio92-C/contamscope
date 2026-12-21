@@ -1,11 +1,17 @@
 .has_species <- function(project) any(vapply(project$filtered, function(fo) any(!is.na(fo$filt$lineage$species)), TRUE))
 
+# Rows a species figure counts: every row, or only those assigned to a species (species_unassigned: drop)
+.species_rows <- function(cfg, li) if (identical(cfg$species_unassigned, "drop")) !is.na(li$species) else rep(TRUE, nrow(li))
+.unassigned_note <- function(cfg) if (identical(cfg$species_unassigned, "drop"))
+  "reads the classifier left above species rank are not counted, so shares are of the reads assigned to a species" else
+  "reads without a species as unassigned"
+
 .spec_11 <- function() list(
   id = "11", name = "species_within_genus", stage = 2,
   title = "Species within the top genera ({sample} libraries)",
-  caption = paste("Share of each genus's reads assigned to each species: mean over the {sample} libraries of each group",
-                  "with reads in the genus; the four most abundant genera with species assignments, top 5 species each,",
-                  "the rest as Other; reads without a species as unassigned."),
+  caption = function(d, labs, cfg) .fill_labels(paste0("Share of each genus's reads assigned to each species: mean over ",
+    "the {sample} libraries of each group with reads in the genus; the four most abundant genera with species ",
+    "assignments, top 5 species each, the rest as Other; ", .unassigned_note(cfg), "."), labs),
   applies = function(project) if (.has_species(project)) NULL else "no species rank in any classification",
   data = function(project, id) {
     fo <- project$filtered[[id]]; sm <- project$summary[[id]]; G <- project$config$groups
@@ -16,7 +22,7 @@
     genera <- utils::head(.by_mean(gm[names(gm) %in% unique(li$genus[ok])]), 4)
     out <- list()
     for (gn in genera) {
-      rows <- which(li$genus %in% gn)
+      rows <- which(li$genus %in% gn & .species_rows(project$config, li))
       sp <- ifelse(is.na(li$species[rows]), "unassigned", li$species[rows])
       m <- rowsum(fo$filt$counts[rows, libs, drop = FALSE], sp)
       m <- m[, colSums(m) > 0, drop = FALSE]                  # libraries with reads in the genus

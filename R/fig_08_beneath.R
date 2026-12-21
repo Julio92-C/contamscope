@@ -11,7 +11,7 @@
     b <- b[b$mean_rel > 0, , drop = FALSE]
     if (!nrow(b)) return(data.frame())
     data.frame(group = b$group, rank = b$rank, genus = b$genus, pct = 100 * b$mean_rel, control_pct = 100 * b$control_mean,
-               enriched = b$tissue_enriched, stringsAsFactors = FALSE)
+               enriched = b$sample_enriched, stringsAsFactors = FALSE)
   },
   plot = function(d, ctx) {
     pos <- ctx$all$pct[ctx$all$pct > 0]

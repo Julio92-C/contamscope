@@ -71,7 +71,7 @@ test_that("a shotgun project runs end to end; host and unclassified reads are th
   expect_false("k2" %in% p$pending)                                                   # a glob path is read
   st <- p$filtered$k2$steps
   expect_equal(st$step[1:3], c("unclassified", "host", "other non-bacterial"))
-  # S1 + S2 tissue reads 200: unclassified 15, host 5, viruses 5
+  # S1 + S2 sample reads 200: unclassified 15, host 5, viruses 5
   expect_equal(st$reads[1:3], c(15, 5, 5))
   expect_equal(sum(st$pct), 100)
   expect_equal(p$filtered$tp$steps$reads, st$reads)
