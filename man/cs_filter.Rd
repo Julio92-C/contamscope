@@ -12,7 +12,10 @@ cs_filter(project)
 \value{
 \code{project} with \code{project$filtered}, one list per classification (named by classification id) holding the
 tables (\code{raw_all}, \code{raw}, \code{filt}), the \code{method} used, the \code{steps} data frame, the decontam \code{flags} and
-\code{removed} taxa, the libraries (\code{sample_libs}, \code{controls}, \code{analysis_libs}) and the SCRuB results.
+\code{removed} taxa, \code{decontam_input} (the table and libraries that decontam scored), the libraries (\code{sample_libs},
+\code{controls}, \code{analysis_libs}) and the SCRuB results (\code{pre_scrub}, the table before SCRuB; \code{scrub}, its
+per-library p-values; \code{scrub_skipped}, the batches it skipped). The three SCRuB elements are empty unless
+SCRuB ran.
 }
 \description{
 For each classification, works through the steps below and records the sample reads each one removes in

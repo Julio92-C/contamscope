@@ -19,6 +19,6 @@ cs_confound(project, permutations = 999)
 Re-tests the \code{fold} and \code{subset} statements from \code{\link[=cs_robust]{cs_robust()}} per patient (collapsing each patient's libraries,
 and flagging a signal that rests on one patient or one batch), within patients who gave both the group and the
 reference group (paired), and tests paired similarity. It also runs the variance screen (R2 and a permutation p
-per variable) with cluster-restricted permutations, and, when a site is configured, compares proximal and distal
-sites.
+per variable) with cluster-restricted permutations, and, when a site is configured and \code{\link[=cs_decontam]{cs_decontam()}} has been run, compares proximal
+and distal sites.
 }

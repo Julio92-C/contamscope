@@ -48,8 +48,8 @@ attribute value.
 }
 \description{
 Every adapter returns this format: a count matrix (features x libraries) and a lineage table with one column
-per rank in \link{CS_RANKS}. Names are cleaned (empty strings, \code{"NA"}, \code{"nan"}, \code{"Unknown"} and names ending in
-\verb{_none} become missing), ranks absent from \code{lineage} are filled with missing values, and a missing domain
+per rank in \link{CS_RANKS}. Names are cleaned (placeholders such as empty strings, \code{"NA"}, \code{"nan"}, \code{"NaN"},
+\code{"Unknown"} and \code{"unknown"}, and names ending in \verb{_none}, become missing), ranks absent from \code{lineage} are filled with missing values, and a missing domain
 becomes \code{"unassigned"}.
 }
 \details{

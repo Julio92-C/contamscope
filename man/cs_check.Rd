@@ -19,7 +19,7 @@ in the sample sheet, no negative controls, comparison or variable columns missin
 setting without a site column, a classification with no bacterial or archaeal taxa or no genus assignments, no
 negative control in an output, a \code{precomputed} decontam method without a decontaminated table, \code{batch: true}
 decontam or SCRuB settings that cannot run (no batch column, libraries without a batch, a batch with fewer than
-two libraries), and SCRuB enabled without the SCRuB package or on a precomputed table. Conditions that do not stop
+two libraries), a comparison whose \code{subset_group} is not one of the groups, and SCRuB enabled without the SCRuB package or on a precomputed table. Conditions that do not stop
 the analysis are reported as warnings instead: a group missing from one output, a batch without a negative
 control, and an optional column (\code{patient}, \code{batch}, \code{dna_conc}) that is entirely missing, so that check is
 skipped.

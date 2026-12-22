@@ -37,7 +37,7 @@ positive value, otherwise the function stops).}
 \item{batch_combine}{\code{"minimum"}, \code{"product"} or \code{"fisher"}.}
 }
 \value{
-Data frame, one row per taxon with reads, with the p-values (\code{p_prevalence}, \code{p_prevalence_patient},
+Data frame, one row per taxon with reads, with the \code{taxon} name, the p-values (\code{p_prevalence}, \code{p_prevalence_patient},
 \code{p_frequency}, and the combined \code{p} and \code{p_patient}), \code{unit}, \code{contaminant}, and the prevalence counts in
 controls and samples (\code{prev_control}, \code{prev_sample}, and the per-patient \code{prev_control_patients},
 \code{prev_sample_patients}).

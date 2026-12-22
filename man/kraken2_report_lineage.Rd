@@ -17,7 +17,8 @@ A character matrix with one row per report line (row names are the taxonomy ids)
 \description{
 Builds the seven ranks (D, P, C, O, F, G, S) of each line from the report's indentation. Needed for custom
 databases, for which ampliseq leaves the rank columns empty. Only lines with exactly these rank codes fill a
-column (sub-ranks such as \code{S1} do not); a rank the line does not have is \code{NA}.
+column (sub-ranks such as \code{S1} do not); a rank the line does not have is \code{NA}. The exception is the domain: when
+it is missing under an NCBI "acellular root" (rank \code{R}), the top-level name (for example \code{Viruses}) fills \code{D}.
 }
 \examples{
 f <- system.file("extdata", "shotgun", "kraken2", "S1.kraken2.report.txt", package = "contamscope")

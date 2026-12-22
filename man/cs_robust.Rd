@@ -11,7 +11,8 @@ cs_robust(project)
 }
 \value{
 \code{project} with \code{project$robust}, a list of \code{grid} (one row per statement, with a logical column per
-classification and the verdict), \code{agreement} (median Bray-Curtis between classifications of one platform) and
+classification and the verdict), \code{agreement} (one row per classification: the mean, over the other classifications of the
+same platform, of each one's per-library median Bray-Curtis distance) and
 \code{cross} (comparison with the reference classification across platforms, or \code{NULL} with a single platform).
 }
 \description{
