@@ -19,23 +19,23 @@ All three are listed in `?cs_adapters`. They share the sample-sheet and classifi
 
 | Adapter | `path` | Extra keys | Counts are |
 |---|---|---|---|
-| `kraken2` | A folder of reports, or a glob such as `reports/*report*` | `pattern`, `sample_regex` | Reads assigned directly to each taxon |
-| `taxpasta` | One merged table | `profiler` (required), `sample_regex` | Reads, or relative abundances for `metaphlan` and `motus` |
-| `metaphlan` | A folder of profiles, or one merged table | `pattern`, `sample_regex` | Estimated reads, or relative abundances |
+| `kraken2` | A folder of reports, or a glob such as `reports/*report*` | `pattern` (folders only), `sample_regex` (file names) | Reads assigned directly to each taxon |
+| `taxpasta` | One merged table | `profiler` (required), `sample_regex` (column names) | Reads (`profiler` kraken2, bracken, krakenuniq, centrifuge or kaiju), or relative abundances for `metaphlan` and `motus` |
+| `metaphlan` | A folder of profiles, or one merged table | `pattern` (folders only), `sample_regex` (file names for a folder, column names for a merged table) | Estimated reads, or relative abundances |
 
 - `kraken2` takes the library code from each file name: by default the text before the first dot, so
   `S1.kraken2.report.txt` is library `S1`. When `path` is a folder, `pattern` selects the files (default `*report*`).
   When `path` is a glob, the glob does the selecting and `pattern` is not used. `sample_regex` is a regular
-  expression whose first group is the library code. The reports may have six columns, or eight when Kraken2 was run
+  expression whose first group is the library code, matched against the file names. The reports may have six columns, or eight when Kraken2 was run
   with `--report-minimizer-data`. A Bracken report has no unclassified line, and a note says so.
 - `taxpasta` needs `profiler:`, the tool that made the table: `kraken2`, `bracken`, `krakenuniq`, `centrifuge`,
   `kaiju`, `metaphlan` or `motus`. The first five hold read counts. The last two hold cumulative abundances at every
   rank, so only the species rows are kept, scaled to parts per million. A `metaphlan` or `motus` table needs the
-  `rank` column (taxpasta's `--add-rank`). Here `sample_regex` is applied to the sample column names.
+  `rank` column (taxpasta's `--add-rank`). Here `sample_regex` is applied to the sample column names, not to file names.
 - `metaphlan` reads species rows only. From a folder of profiles that carry the
-  `estimated_number_of_reads_from_the_clade` column it gives reads, and `pattern` defaults to `*profile*`. From a
+  `estimated_number_of_reads_from_the_clade` column it gives reads, and `pattern` (folders only) defaults to `*profile*`, and `sample_regex` is applied to the file names. From a
   merged table, or from profiles without that column, the values are percentages, scaled to parts per million.
-  With a merged table, `sample_regex` is applied to the column names.
+  With a merged table, `sample_regex` is applied to the column names, and `pattern` is not used.
 
 ## 2. Write the project
 

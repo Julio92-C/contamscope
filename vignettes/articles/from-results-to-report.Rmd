@@ -34,7 +34,7 @@ idx <- cs_figures(p, dir = fig_dir, stage = 1, verify = FALSE)
 idx[idx$platform == "Short-read", c("id", "file", "status")]
 ```
 
-Stage 1 takes under half a minute on this project. `cs_figures()` has no argument for a subset of figures other
+Stage 1 takes some seconds on the toy project. `cs_figures()` has no argument for a subset of figures other
 than `stage`, so a full call is `cs_figures(p)`, which draws both stages and runs the check.
 
 A figure that does not apply to a project, such as the rarefaction of a table of relative abundances, is listed as
@@ -89,13 +89,16 @@ grep("top_genus_pct", x, value = TRUE)[1]
 grep("^!\\[", x, value = TRUE)[1:3]
 ```
 
+`cs_draft_source()` places only the figures listed in `figures.csv`. This draft is partial, because only stage 1
+was drawn; for a real report, run `cs_figures(p)` (both stages) before `cs_draft_source()`.
+
 Edit the file: fill each `«…»` and keep a number as a token, so that it stays tied to `findings.json`.
-`inst/report/README.md` lists the full syntax (tables, red text, comments).
+[`inst/report/README.md`](https://github.com/Julio92-C/contamscope/blob/main/inst/report/README.md) lists the full syntax (tables, red text, comments).
 
 ## 5. Build the document
 
 The Python tools are in `inst/report` and run under [uv](https://docs.astral.sh/uv/). These commands are copied
-from `inst/report/README.md`. `contamscope-draft` builds the source into `report_round1.docx`; `--check` first
+from [`inst/report/README.md`](https://github.com/Julio92-C/contamscope/blob/main/inst/report/README.md). `contamscope-draft` builds the source into `report_round1.docx`; `--check` first
 reads the source without writing anything.
 
 ```bash
@@ -129,4 +132,4 @@ edits:
 The tool checks that rejecting its own changes gives back the input text, and it refuses to overwrite the input or an
 existing output. Its exit code is 0 when all checks passed, 1 when a check failed (the file is kept for
 inspection) and 2 when nothing was written. The other edit types, the checks and the tests are described in
-`inst/report/README.md`.
+[`inst/report/README.md`](https://github.com/Julio92-C/contamscope/blob/main/inst/report/README.md).
