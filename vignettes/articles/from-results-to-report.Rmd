@@ -1,0 +1,135 @@
+---
+title: "From results to report"
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+```
+
+A finished `cs_run()` leaves tables and `findings.json`. This article takes those to a report: it draws the figures,
+shows how numbers are quoted from `findings.json`, writes the text source of the report, and then shows the two
+Python tools that build it into a Word document and change it afterwards. The R steps run on the package's toy
+project; the Python steps need [uv](https://docs.astral.sh/uv/) and are shown, not run.
+
+## 1. Run the project
+
+```{r}
+library(contamscope)
+toy_cfg <- system.file("extdata", "toy", "contamscope.yml", package = "contamscope")
+p <- cs_run(toy_cfg, out_dir = tempdir(), verify = FALSE, permutations = 99)
+basename(p$out_dir)
+```
+
+`p$out_dir` is the dated output folder that `cs_run()` made inside `out_dir`. Everything below goes into it.
+
+## 2. Draw the figures
+
+`cs_figures()` writes one PNG (300 dpi) and one `_data.csv` per figure and platform, and an index, `figures.csv`.
+`stage` picks the figures to draw: stage 1 is figures 01 to 07 and stage 2 the rest. `verify = TRUE` (the default)
+also checks the figure data against the written tables, which needs Python; it is switched off here.
+
+```{r}
+fig_dir <- file.path(p$out_dir, "figures")
+idx <- cs_figures(p, dir = fig_dir, stage = 1, verify = FALSE)
+idx[idx$platform == "Short-read", c("id", "file", "status")]
+```
+
+Stage 1 takes some seconds on the toy project. `cs_figures()` has no argument for a subset of figures other
+than `stage`, so a full call is `cs_figures(p)`, which draws both stages and runs the check.
+
+A figure that does not apply to a project, such as the rarefaction of a table of relative abundances, is listed as
+`skipped`, with the reason in `idx$reason`. The index also holds each figure's title and caption, and the PNG file
+name. Here is figure 02, the genus composition of the controls:
+
+```{r}
+fp <- knitr::opts_chunk$get("fig.path")
+if (is.null(fp)) fp <- "figures"
+dir.create(fp, recursive = TRUE, showWarnings = FALSE)
+png <- idx$file[idx$id == "02" & idx$platform == "Short-read"]
+file.copy(file.path(fig_dir, png), fp, overwrite = TRUE)
+idx$caption[idx$id == "02" & idx$platform == "Short-read"]
+```
+
+```{r, out.width = "100%"}
+knitr::include_graphics(file.path(fp, png))
+```
+
+The toy data are synthetic, so the genera in the picture mean nothing; it only shows the layout.
+
+## 3. Quote a number from findings.json
+
+`cs_run()` also writes `findings.json`: one entry for every number the report may quote. Each has an `id`, a
+`value`, a `unit` and the table it came from (`source`).
+
+```{r}
+fj <- jsonlite::fromJSON(file.path(p$out_dir, "findings.json"))
+nrow(fj)
+head(fj[, c("id", "value", "unit", "source")])
+fj[fj$id == "short_A_R1|Normal|median_reads", c("id", "value", "unit")]
+```
+
+The `verified` column holds the result of the independent check. It is empty here because the run used
+`verify = FALSE`. The ids are the tokens of the report: writing `{{short_A_R1|Normal|median_reads}}` in the
+text gives the value above, and `{{short_A_R1|Normal|top_genus_pct:.1f}}` adds a Python format specification. The
+tool refuses an id that does not exist, so a number cannot be typed with a typo.
+
+## 4. Write the report source
+
+`cs_draft_source()` writes `draft_source.md`: a skeleton with the report's sections, the
+findings as `{{id}}` tokens, the figures as `![05 Short-read]`, and `«…»` wherever you have to write text. It needs
+the figures index from section 2. It never overwrites an existing source unless `overwrite = TRUE`, because that
+file is where you do your editing.
+
+```{r}
+src <- cs_draft_source(p, p$out_dir)
+x <- readLines(src)
+length(x)
+grep("^#", x, value = TRUE)[1:8]
+grep("top_genus_pct", x, value = TRUE)[1]
+grep("^!\\[", x, value = TRUE)[1:3]
+```
+
+`cs_draft_source()` places only the figures listed in `figures.csv`. This draft is partial, because only stage 1
+was drawn; for a real report, run `cs_figures(p)` (both stages) before `cs_draft_source()`.
+
+Edit the file: fill each `«…»` and keep a number as a token, so that it stays tied to `findings.json`.
+[`inst/report/README.md`](https://github.com/Julio92-C/contamscope/blob/main/inst/report/README.md) lists the full syntax (tables, red text, comments).
+
+## 5. Build the document
+
+The Python tools are in `inst/report` and run under [uv](https://docs.astral.sh/uv/). These commands are copied
+from [`inst/report/README.md`](https://github.com/Julio92-C/contamscope/blob/main/inst/report/README.md). `contamscope-draft` builds the source into `report_round1.docx`; `--check` first
+reads the source without writing anything.
+
+```bash
+uv run --project inst/report contamscope-draft path/draft_source.md            # or --check first
+```
+
+The build stops, and writes nothing, on an unknown finding, a finding that failed the independent check, a figure
+that was not drawn, a bad format or an unbalanced `{{`. It warns about numbers typed by hand and `«…»` left in the
+text. It also writes `report_round1_draft_log.md`, which lists every finding used, and it never overwrites an
+existing docx.
+
+## 6. Change the report afterwards
+
+After you have edited the Word document, it is never regenerated. `contamscope-round` applies each further change as
+a tracked change under your name, in a new file with the round number raised by one:
+
+```bash
+cd inst/report
+uv run contamscope-round path/report_round8.docx path/round9_edits.yml
+```
+
+The edits are listed in a YAML file:
+
+```yaml
+author: Your Name                       # required; never "Claude"
+edits:
+  - replace: {in: "Tissue signal versus control", old: "more abundant", new: "a larger share", nth: 1}
+  - insert: {in: "as B, applied to both", after: "current references", text: "; combined test"}
+```
+
+The tool checks that rejecting its own changes gives back the input text, and it refuses to overwrite the input or an
+existing output. Its exit code is 0 when all checks passed, 1 when a check failed (the file is kept for
+inspection) and 2 when nothing was written. The other edit types, the checks and the tests are described in
+[`inst/report/README.md`](https://github.com/Julio92-C/contamscope/blob/main/inst/report/README.md).

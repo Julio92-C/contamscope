@@ -19,6 +19,8 @@ comparisons: []                       # e.g. - {id: outcome, column: Outcome, le
                                       #          subset_group: High Grade, matched_normal: true}
 variables: []                         # extra sample-sheet columns for the variance screen, e.g. [sex, smoking]
 site: null                            # e.g. {proximal: [Trachea, Main carina]}
+cluster: patient                    # sample-sheet column whose libraries are exchanged together in the variance screen's
+                                    #   permutation tests (default patient; e.g. a patient-within-batch column)
 
 classifications:                      # the first classification of each platform is its principal one
   - {id: V3V4_dada2_ref1, platform: V3/V4, adapter: ampliseq_dada2, path: ampliseq_results,
@@ -31,8 +33,10 @@ classifications:                      # the first classification of each platfor
 
 filter:
   min_reads_taxon: 10                 # taxon counts below this in a library are set to zero
-  min_lib_reads: 70                   # libraries below this after filtering leave the analysis
+  min_lib_reads: 70                 # libraries below this after filtering leave the analysis; one number, or one per group
+                                    #   e.g. {GroupA: 100, GroupB: 20} (a group not listed uses 'default', else the largest)
   remove_genera: []                   # e.g. [Bradyrhizobium]
+  remove_species: []                # e.g. [Staphylococcus epidermidis]; drops the species, keeps the rest of its genus
   decontam:
     method: auto                      # auto | prevalence | combined | precomputed | none
     threshold: 0.1
@@ -40,6 +44,7 @@ filter:
     libraries: groups                 # groups (grouped samples + controls) or all (every sample-sheet library)
     batch: false                      # true: score each batch (columns$batch) against its own controls
     batch_combine: minimum            # joins the per-batch p-values: minimum (flagged in any batch), product, fisher
+    unit: library                   # library | patient: both prevalence results are written; this picks the one the removal follows
   scrub:                              # SCRuB after decontam (needs the SCRuB package; not for precomputed tables)
     enabled: false
     batch: false                      # true: each batch against its own controls; batches without one are left as they are
@@ -48,6 +53,8 @@ enrichment_fold: 5                    # sample-enriched: group mean >= fold x co
 top_n: 10
 high_load: 0.1                        # a library carries a 'high load' of a genus above this share
 fold_change: 2                        # change between groups counted as a finding
+species_unassigned: show            # show | drop: reads left above species rank appear as 'unassigned' in species figures (show),
+                                    #   or are left out so the shares are of reads assigned to a species (drop)
 seed: 1
 out_dir: results/contamscope
 verify: {}                            # e.g. {python: "uv run --with pandas python"}
