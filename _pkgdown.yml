@@ -17,6 +17,13 @@ template:
         mermaid.initialize({ startOnLoad: false, theme: "neutral" });
         await mermaid.run({ querySelector: "div.mermaid" });
       </script>
+navbar:
+  structure:
+    right: [search, wiki, github]
+  components:
+    wiki:
+      text: Wiki
+      href: https://github.com/Julio92-C/contamscope/wiki
 reference:
   - title: Run an analysis
     contents: [cs_init, cs_run, cs_config, cs_figures, cs_draft_source]
