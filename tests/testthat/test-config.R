@@ -120,3 +120,9 @@ test_that("cs_config rejects bad figure settings", {
   x <- base_cfg(); x$palette <- list(Streptococcus = "#1f77b4"); x$group_colours <- list(A = "#112233")
   expect_no_error(cs_config(write_cfg(x)))
 })
+test_that("the cs_init template mentions every option users can set", {
+  tpl <- readLines(system.file("config", "contamscope.yml", package = "contamscope"))
+  for (k in c("remove_species", "unit:", "cluster", "species_unassigned"))
+    expect_true(any(grepl(k, tpl, fixed = TRUE)), info = k)
+  expect_true(any(grepl("min_lib_reads:.*per group", tpl)), info = "min_lib_reads per group")
+})
