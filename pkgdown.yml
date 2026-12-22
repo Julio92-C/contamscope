@@ -2,8 +2,12 @@ pandoc: 3.8.3
 pkgdown: 2.2.1
 pkgdown_sha: ~
 articles:
+  articles/decontam-settings: decontam-settings.html
+  articles/from-results-to-report: from-results-to-report.html
   articles/getting-started: getting-started.html
-last_built: 2026-12-22T15:57Z
+  articles/setting-up-a-project: setting-up-a-project.html
+  articles/shotgun-inputs: shotgun-inputs.html
+last_built: 2026-12-22T16:48Z
 urls:
   reference: https://julio92-c.github.io/contamscope/reference
   article: https://julio92-c.github.io/contamscope/articles
