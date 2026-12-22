@@ -80,7 +80,7 @@
 #' @param unit `"library"` or `"patient"`: which prevalence result `contaminant` follows.
 #' @param batch Batch label per library, or `NULL` to score all libraries together.
 #' @param batch_combine `"minimum"`, `"product"` or `"fisher"`.
-#' @return Data frame, one row per taxon with reads, with the p-values (`p_prevalence`, `p_prevalence_patient`,
+#' @return Data frame, one row per taxon with reads, with the `taxon` name, the p-values (`p_prevalence`, `p_prevalence_patient`,
 #'   `p_frequency`, and the combined `p` and `p_patient`), `unit`, `contaminant`, and the prevalence counts in
 #'   controls and samples (`prev_control`, `prev_sample`, and the per-patient `prev_control_patients`,
 #'   `prev_sample_patients`).
@@ -288,7 +288,10 @@ cs_decontam_flags <- function(mat, is_control, conc = NULL, method = c("prevalen
 #' @param project A `cs_project` after [cs_check()].
 #' @return `project` with `project$filtered`, one list per classification (named by classification id) holding the
 #'   tables (`raw_all`, `raw`, `filt`), the `method` used, the `steps` data frame, the decontam `flags` and
-#'   `removed` taxa, the libraries (`sample_libs`, `controls`, `analysis_libs`) and the SCRuB results.
+#'   `removed` taxa, `decontam_input` (the table and libraries that decontam scored), the libraries (`sample_libs`,
+#'   `controls`, `analysis_libs`) and the SCRuB results (`pre_scrub`, the table before SCRuB; `scrub`, its
+#'   per-library p-values; `scrub_skipped`, the batches it skipped). The three SCRuB elements are empty unless
+#'   SCRuB ran.
 #' @export
 cs_filter <- function(project) {
   project$filtered <- lapply(project$tables, .filter_one, s = project$samples, cfg = project$config)

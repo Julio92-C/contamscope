@@ -44,7 +44,8 @@
 #'
 #' Builds the seven ranks (D, P, C, O, F, G, S) of each line from the report's indentation. Needed for custom
 #' databases, for which ampliseq leaves the rank columns empty. Only lines with exactly these rank codes fill a
-#' column (sub-ranks such as `S1` do not); a rank the line does not have is `NA`.
+#' column (sub-ranks such as `S1` do not); a rank the line does not have is `NA`. The exception is the domain: when
+#' it is missing under an NCBI "acellular root" (rank `R`), the top-level name (for example `Viruses`) fills `D`.
 #'
 #' @param report Path to a Kraken2 or Bracken report, or the report already read as a data frame (with the
 #'   columns `pct`, `clade`, `direct`, `rank`, `taxid` and `name`).

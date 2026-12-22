@@ -58,7 +58,8 @@
 #'
 #' @param project A `cs_project` after [cs_summary()].
 #' @return `project` with `project$robust`, a list of `grid` (one row per statement, with a logical column per
-#'   classification and the verdict), `agreement` (median Bray-Curtis between classifications of one platform) and
+#'   classification and the verdict), `agreement` (one row per classification: the mean, over the other classifications of the
+#'   same platform, of each one's per-library median Bray-Curtis distance) and
 #'   `cross` (comparison with the reference classification across platforms, or `NULL` with a single platform).
 #' @export
 cs_robust <- function(project) {

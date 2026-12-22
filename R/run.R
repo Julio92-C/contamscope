@@ -1,3 +1,21 @@
+#' Run the whole analysis
+#'
+#' [cs_read()], [cs_check()], [cs_filter()], [cs_decontam()], [cs_summary()], [cs_robust()] and [cs_confound()],
+#' then [cs_write()] into `<out_dir>/<date>_<project>`, then the independent verification. Figures and the report
+#' skeleton are separate steps ([cs_figures()], [cs_draft_source()]).
+#'
+#' @param config Path to `contamscope.yml`, or a configuration from [cs_config()].
+#' @param out_dir Output folder; defaults to the configuration's `out_dir`.
+#' @param verify Run [cs_verify()].
+#' @param permutations Number of permutations for [cs_confound()].
+#' @return The `cs_project`, invisibly, with `out_dir` set (and `verify` when the verification ran).
+#' @export
+#' @examples
+#' \donttest{
+#' cfg <- system.file("extdata", "toy", "contamscope.yml", package = "contamscope")
+#' p <- cs_run(cfg, out_dir = tempdir(), verify = FALSE, permutations = 99)
+#' list.files(p$out_dir)
+#' }
 cs_run <- function(config, out_dir = NULL, verify = TRUE, permutations = 999) {
   p <- cs_check(cs_read(config))
   p <- cs_filter(p); p <- cs_decontam(p); p <- cs_summary(p); p <- cs_robust(p)
@@ -15,6 +33,18 @@ cs_run <- function(config, out_dir = NULL, verify = TRUE, permutations = 999) {
   if (length(py) > 1 || file.exists(py)) as.character(py) else strsplit(py, " ", fixed = TRUE)[[1]]
 }
 
+#' Verify the outputs independently
+#'
+#' Recomputes the written tables in Python (pandas), separately from the R code, and compares. Uses the
+#' configuration's `verify$python`, else `uv run --with pandas python` when `uv` is installed, else `python`. Writes
+#' `verify_results.csv` and `verify_log.txt` to `dir`, sets each finding's `verified` flag in `findings.json` and
+#' adds a line to `run_log.txt`.
+#'
+#' @param project A `cs_project` whose outputs were written by [cs_write()].
+#' @param dir The output folder.
+#' @return `project` with `project$verify` (one row per check); warns if any check fails. When the verification
+#'   does not run, it warns and returns `project` unchanged.
+#' @export
 cs_verify <- function(project, dir) {
   parts <- .verify_cmd(project$config)
   script <- system.file("verify", "verify.py", package = "contamscope", mustWork = TRUE)

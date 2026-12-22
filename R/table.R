@@ -7,8 +7,8 @@ CS_RANKS <- c("domain", "phylum", "class", "order", "family", "genus", "species"
 #' The standard contamscope table
 #'
 #' Every adapter returns this format: a count matrix (features x libraries) and a lineage table with one column
-#' per rank in [CS_RANKS]. Names are cleaned (empty strings, `"NA"`, `"nan"`, `"Unknown"` and names ending in
-#' `_none` become missing), ranks absent from `lineage` are filled with missing values, and a missing domain
+#' per rank in [CS_RANKS]. Names are cleaned (placeholders such as empty strings, `"NA"`, `"nan"`, `"NaN"`,
+#' `"Unknown"` and `"unknown"`, and names ending in `_none`, become missing), ranks absent from `lineage` are filled with missing values, and a missing domain
 #' becomes `"unassigned"`.
 #'
 #' `cs_meta()` reads one attribute; `cs_rows()` keeps features; `cs_cols()` keeps libraries; `cs_collapse()` sums

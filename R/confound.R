@@ -141,8 +141,8 @@
 #' Re-tests the `fold` and `subset` statements from [cs_robust()] per patient (collapsing each patient's libraries,
 #' and flagging a signal that rests on one patient or one batch), within patients who gave both the group and the
 #' reference group (paired), and tests paired similarity. It also runs the variance screen (R2 and a permutation p
-#' per variable) with cluster-restricted permutations, and, when a site is configured, compares proximal and distal
-#' sites.
+#' per variable) with cluster-restricted permutations, and, when a site is configured and [cs_decontam()] has been run, compares proximal
+#' and distal sites.
 #'
 #' @param project A `cs_project` after [cs_robust()].
 #' @param permutations Number of permutations.
