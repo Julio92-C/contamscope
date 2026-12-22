@@ -254,4 +254,5 @@ MIT — see [`LICENSE`](https://julio92-c.github.io/contamscope/LICENSE).
 
 ------------------------------------------------------------------------
 
-Made with ☕, 🧬, and a lot of negative controls.
+Developed at the School of Biomedical Sciences, University of West
+London.
