@@ -15,3 +15,5 @@ biocViews:
 URL: https://github.com/Julio92-C/contamscope
 BugReports: https://github.com/Julio92-C/contamscope/issues
 Config/testthat/edition: 3
+Roxygen: list(markdown = TRUE)
+RoxygenNote: 8.1.2
