@@ -28,4 +28,12 @@ reference:
     contents: [cs_table, CS_RANKS, cs_rank, cs_rel, cs_decontam_flags, cs_palette]
 articles:
   - title: Get started
+    navbar: ~
     contents: [articles/getting-started]
+  - title: How-to guides
+    navbar: How-to guides
+    contents:
+      - articles/setting-up-a-project
+      - articles/decontam-settings
+      - articles/shotgun-inputs
+      - articles/from-results-to-report
