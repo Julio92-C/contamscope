@@ -222,5 +222,5 @@ MIT — see [`LICENSE`](LICENSE).
 ---
 
 <p align="center">
-  Made with ☕, 🧬, and a lot of negative controls.
+  Developed at the School of Biomedical Sciences, University of West London.
 </p>
