@@ -1,5 +1,13 @@
 .STD_COLS <- c("patient", "batch", "run", "control_type", "site")
 
+#' Read the sample sheet
+#'
+#' @param cfg A configuration from [cs_config()].
+#' @return Data frame with one row per library and the columns `sample_code`, `is_control` (logical), `group` (a
+#'   factor with the levels of `cfg$groups`; controls and groups not listed are `NA`), `patient`, `batch`, `run`,
+#'   `control_type`, `site` (character, `NA` when not mapped in `columns`) and `dna_conc` (numeric), followed by
+#'   any extra columns of the sheet; parsing notes in `attr(, "notes")`.
+#' @export
 cs_sample_sheet <- function(cfg) {
   path <- cs_path(cfg, cfg$sample_sheet)
   x <- .read_tsv(path, what = "sample sheet", na = c("", "NA", "N/A", "Unknown", "unknown"))
@@ -44,6 +52,18 @@ cs_sample_sheet <- function(cfg) {
   tab
 }
 
+#' Read every classification of a project
+#'
+#' First step of [cs_run()]: reads the sample sheet and each classification's output through its adapter.
+#' It stops if no classification output is found.
+#'
+#' @param config Path to `contamscope.yml`, or a configuration from [cs_config()].
+#' @return A `cs_project`: a list with `config`, `samples`, `tables` (one [cs_table()] per classification, named by
+#'   its `id`), `pending` (ids of the classifications whose output was not found) and `notes`.
+#' @export
+#' @examples
+#' p <- cs_read(system.file("extdata", "toy", "contamscope.yml", package = "contamscope"))
+#' names(p$tables)
 cs_read <- function(config) {
   cfg <- if (is.character(config)) cs_config(config) else config
   samples <- cs_sample_sheet(cfg)

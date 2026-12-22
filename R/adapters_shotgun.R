@@ -40,8 +40,20 @@
   x
 }
 
-# Lineage (D, P, C, O, F, G, S) of every taxid in a Kraken2 report, from its indentation. Needed for
-# custom databases, for which ampliseq leaves the rank columns empty.
+#' Lineage of every taxon in a Kraken2 report
+#'
+#' Builds the seven ranks (D, P, C, O, F, G, S) of each line from the report's indentation. Needed for custom
+#' databases, for which ampliseq leaves the rank columns empty. Only lines with exactly these rank codes fill a
+#' column (sub-ranks such as `S1` do not); a rank the line does not have is `NA`.
+#'
+#' @param report Path to a Kraken2 or Bracken report, or the report already read as a data frame (with the
+#'   columns `pct`, `clade`, `direct`, `rank`, `taxid` and `name`).
+#' @return A character matrix with one row per report line (row names are the taxonomy ids) and columns `D`, `P`,
+#'   `C`, `O`, `F`, `G`, `S`.
+#' @export
+#' @examples
+#' f <- system.file("extdata", "shotgun", "kraken2", "S1.kraken2.report.txt", package = "contamscope")
+#' head(kraken2_report_lineage(f))
 kraken2_report_lineage <- function(report) {
   x <- if (is.data.frame(report)) report else .read_kreport(report)
   depth <- nchar(sub("\\S.*$", "", x$name)) %/% 2
