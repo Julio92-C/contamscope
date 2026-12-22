@@ -66,8 +66,9 @@ The `adapter` says how to read the output. The allowed values are:
 names(cs_adapters())
 ```
 
-The first five read 16S outputs (a plain table, BIOM, two nf-core/ampliseq layouts and the EPI2ME 16S workflow); the
-last three read shotgun outputs. The first classification listed for each platform is that platform's principal one:
+`generic_tsv` accepts any count table with a lineage, whatever the platform (the toy project uses it for both its
+short- and long-read tables). `biom`, `ampliseq_dada2`, `ampliseq_kraken2` and `wf16s` read amplicon outputs, and
+`kraken2`, `taxpasta` and `metaphlan` read shotgun outputs. The first classification listed for each platform is that platform's principal one:
 the report and the main tables follow it, and the others are used to test whether the findings depend on the
 classifier or reference.
 
@@ -124,8 +125,8 @@ chk <- cs_check(pr)
 head(chk$notes, 2)
 ```
 
-The notes are the warnings above: in the toy project, the long-read outputs lack some of the sample sheet's
-libraries. To see the stop behaviour, add a group that has no libraries to a copy of the configuration:
+The notes come from `cs_read()`: in the toy project, each long-read output lacks 14 of the sample sheet's libraries,
+which is recorded and does not stop the analysis. To see the stop behaviour, add a group that has no libraries to a copy of the configuration:
 
 ```{r}
 bad <- file.path(tempdir(), "toy_bad")
