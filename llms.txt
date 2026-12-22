@@ -8,6 +8,11 @@ tracked-change revision rounds, with every number checked independently.
 
 ![R](https://img.shields.io/badge/R-%E2%89%A5%204.3-276DC3?logo=r&logoColor=white)![Python](https://img.shields.io/badge/Python-%E2%89%A5%203.10-3776AB?logo=python&logoColor=white)![Data](https://img.shields.io/badge/data-16S%20amplicon%20%7C%20shotgun-2E8B57)![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)![License](https://img.shields.io/badge/license-MIT-blue)![Status](https://img.shields.io/badge/status-alpha-orange)
 
+[Website](https://julio92-c.github.io/contamscope/) · [How-to
+guides](https://julio92-c.github.io/contamscope/articles/) · [Function
+reference](https://julio92-c.github.io/contamscope/reference/) ·
+[Wiki](https://github.com/Julio92-C/contamscope/wiki)
+
 ------------------------------------------------------------------------
 
 ## ✨ Why this exists
