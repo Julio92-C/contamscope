@@ -7,8 +7,15 @@ with decontam (optionally per batch, at ASV level, and with SCRuB), summarises c
 sample groups and checks robustness across classifications, patients and batches. Start with cs_init() and
 cs_run()."><script type="module">
   import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+  // pkgdown wraps the source in <code>; mermaid parses the element's HTML, so hand it the bare text
+  document.querySelectorAll("pre.mermaid").forEach((pre) => {
+    const div = document.createElement("div");
+    div.className = "mermaid";
+    div.textContent = pre.textContent;
+    pre.replaceWith(div);
+  });
   mermaid.initialize({ startOnLoad: false, theme: "neutral" });
-  await mermaid.run({ querySelector: "pre.mermaid" });
+  await mermaid.run({ querySelector: "div.mermaid" });
 </script></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 

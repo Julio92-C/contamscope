@@ -13,8 +13,15 @@ depth is below the floor (filter$min_lib_reads, which may differ by group) are t
 libraries. With the precomputed method, the decontaminated table supplied by the adapter is used and its
 removed reads are the first step."><script type="module">
   import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+  // pkgdown wraps the source in <code>; mermaid parses the element's HTML, so hand it the bare text
+  document.querySelectorAll("pre.mermaid").forEach((pre) => {
+    const div = document.createElement("div");
+    div.className = "mermaid";
+    div.textContent = pre.textContent;
+    pre.replaceWith(div);
+  });
   mermaid.initialize({ startOnLoad: false, theme: "neutral" });
-  await mermaid.run({ querySelector: "pre.mermaid" });
+  await mermaid.run({ querySelector: "div.mermaid" });
 </script></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 

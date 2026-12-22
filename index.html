@@ -14,8 +14,15 @@
 <meta property="og:description" content="Reads taxonomic profiles from several pipelines into one format, applies one filter, assesses negative controls with decontam, summarises composition along sample groups and checks robustness across classifications, patients and batches.">
 <script type="module">
   import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+  // pkgdown wraps the source in <code>; mermaid parses the element's HTML, so hand it the bare text
+  document.querySelectorAll("pre.mermaid").forEach((pre) => {
+    const div = document.createElement("div");
+    div.className = "mermaid";
+    div.textContent = pre.textContent;
+    pre.replaceWith(div);
+  });
   mermaid.initialize({ startOnLoad: false, theme: "neutral" });
-  await mermaid.run({ querySelector: "pre.mermaid" });
+  await mermaid.run({ querySelector: "div.mermaid" });
 </script>
 </head>
 <body>
