@@ -59,14 +59,32 @@
 .fisher2 <- function(a, b) ifelse(is.na(b), a, ifelse(is.na(a), b,
                                   stats::pchisq(-2 * log(a * b), df = 4, lower.tail = FALSE)))
 
-# decontam on a taxa x libraries matrix. Prevalence uses every library; frequency uses the sample
-# libraries with a DNA concentration; "combined" joins the two p-values with Fisher's method.
-# Prevalence is also run over patient-collapsed columns, so both units are always reported; `unit`
-# decides which one `contaminant` follows. Frequency stays per library - it regresses on each
-# library's DNA concentration, which is a property of the library, not a count of anything.
-# With `batch` (one label per library), each batch is scored against its own controls and the per-batch
-# p-values are joined by `batch_combine` (decontam's batch and batch.combine). A batch without controls
-# gives no prevalence evidence; its libraries still enter the frequency test.
+#' Score contaminants with decontam
+#'
+#' Runs decontam on a taxa x libraries matrix. Prevalence uses every library; frequency uses the sample libraries
+#' with a DNA concentration; `"combined"` joins the two p-values with Fisher's method. Prevalence is also run over
+#' patient-collapsed columns (one per patient, its libraries summed, and one per control), so both units are always
+#' reported; `unit` decides which one `contaminant` follows. Frequency stays per library, because the DNA
+#' concentration is a property of the library. With `batch` (one label per library), each batch is scored against
+#' its own controls and the per-batch p-values are joined by `batch_combine` (decontam's `batch` and
+#' `batch.combine`). A batch without controls gives no prevalence evidence; its libraries still enter the frequency
+#' test. Taxa with no reads are dropped first.
+#'
+#' @param mat Numeric count matrix, taxa x libraries.
+#' @param is_control Logical, one per column of `mat`: is the library a negative control?
+#' @param conc DNA concentration per library, needed for `"combined"` (at least three sample libraries must have a
+#'   positive value, otherwise the function stops).
+#' @param method `"prevalence"` or `"combined"`.
+#' @param threshold decontam score below which a taxon is a contaminant.
+#' @param patient Patient per library, for the patient-collapsed prevalence test.
+#' @param unit `"library"` or `"patient"`: which prevalence result `contaminant` follows.
+#' @param batch Batch label per library, or `NULL` to score all libraries together.
+#' @param batch_combine `"minimum"`, `"product"` or `"fisher"`.
+#' @return Data frame, one row per taxon with reads, with the `taxon` name, the p-values (`p_prevalence`, `p_prevalence_patient`,
+#'   `p_frequency`, and the combined `p` and `p_patient`), `unit`, `contaminant`, and the prevalence counts in
+#'   controls and samples (`prev_control`, `prev_sample`, and the per-patient `prev_control_patients`,
+#'   `prev_sample_patients`).
+#' @export
 cs_decontam_flags <- function(mat, is_control, conc = NULL, method = c("prevalence", "combined"),
                               threshold = 0.1, patient = NULL, unit = c("library", "patient"),
                               batch = NULL, batch_combine = "minimum") {
@@ -257,6 +275,24 @@ cs_decontam_flags <- function(mat, is_control, conc = NULL, method = c("prevalen
   c(unclassified = un, host = host, `other non-bacterial` = all - un - host)
 }
 
+#' Apply the filter
+#'
+#' For each classification, works through the steps below and records the sample reads each one removes in
+#' `steps`, in this order: reads that are not Bacteria or Archaea (split into unclassified, host and other
+#' non-bacterial for shotgun tables), taxa below the read minimum, configured genera and species, decontam
+#' contaminants (flagged at genus, species or ASV level), and SCRuB's share when enabled. Libraries whose remaining
+#' depth is below the floor (`filter$min_lib_reads`, which may differ by group) are then left out of the analysis
+#' libraries. With the `precomputed` method, the decontaminated table supplied by the adapter is used and its
+#' removed reads are the first step.
+#'
+#' @param project A `cs_project` after [cs_check()].
+#' @return `project` with `project$filtered`, one list per classification (named by classification id) holding the
+#'   tables (`raw_all`, `raw`, `filt`), the `method` used, the `steps` data frame, the decontam `flags` and
+#'   `removed` taxa, `decontam_input` (the table and libraries that decontam scored), the libraries (`sample_libs`,
+#'   `controls`, `analysis_libs`) and the SCRuB results (`pre_scrub`, the table before SCRuB; `scrub`, its
+#'   per-library p-values; `scrub_skipped`, the batches it skipped). The three SCRuB elements are empty unless
+#'   SCRuB ran.
+#' @export
 cs_filter <- function(project) {
   project$filtered <- lapply(project$tables, .filter_one, s = project$samples, cfg = project$config)
   project

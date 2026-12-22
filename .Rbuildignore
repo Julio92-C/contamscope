@@ -9,3 +9,7 @@
 ^inst/report/\.pytest_cache$
 __pycache__
 ^\.git$
+^_pkgdown\.yml$
+^\.github$
+^vignettes/articles$
+^pkgdown-site$

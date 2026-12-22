@@ -1,0 +1,16 @@
+url: https://julio92-c.github.io/contamscope/
+destination: pkgdown-site
+template:
+  bootstrap: 5
+reference:
+  - title: Run an analysis
+    contents: [cs_init, cs_run, cs_config, cs_figures, cs_draft_source]
+  - title: Steps of cs_run()
+    contents: [cs_read, cs_check, cs_filter, cs_decontam, cs_summary, cs_robust, cs_confound, cs_findings, cs_write, cs_verify]
+  - title: Inputs
+    contents: [cs_adapters, cs_sample_sheet, kraken2_report_lineage, cs_path]
+  - title: Tables and helpers
+    contents: [cs_table, CS_RANKS, cs_rank, cs_rel, cs_decontam_flags, cs_palette]
+articles:
+  - title: Get started
+    contents: [articles/getting-started]

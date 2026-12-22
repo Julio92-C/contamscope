@@ -1,7 +1,31 @@
-#' Ranks of every contamscope lineage table
+#' Taxonomic ranks of a contamscope lineage table
+#'
+#' @format A character vector of the seven ranks, from `"domain"` to `"species"`.
+#' @export
 CS_RANKS <- c("domain", "phylum", "class", "order", "family", "genus", "species")
 
-#' Standard table: counts (features x libraries) plus a seven-rank lineage
+#' The standard contamscope table
+#'
+#' Every adapter returns this format: a count matrix (features x libraries) and a lineage table with one column
+#' per rank in [CS_RANKS]. Names are cleaned (placeholders such as empty strings, `"NA"`, `"nan"`, `"NaN"`,
+#' `"Unknown"` and `"unknown"`, and names ending in `_none`, become missing), ranks absent from `lineage` are filled with missing values, and a missing domain
+#' becomes `"unassigned"`.
+#'
+#' `cs_meta()` reads one attribute; `cs_rows()` keeps features; `cs_cols()` keeps libraries; `cs_collapse()` sums
+#' features that share the full lineage (for example ASVs with the same taxonomy).
+#'
+#' @param counts Matrix or data frame of read counts, features in rows and libraries in columns. Rows without
+#'   names are called `f1`, `f2`, ...
+#' @param lineage Data frame with one row per feature and a column for each rank in [CS_RANKS] (column names are
+#'   lower-cased).
+#' @param id,platform,classifier,reference Labels stored as attributes of the table.
+#' @param tab A `cs_table`.
+#' @param what Name of the attribute: `"id"`, `"platform"`, `"classifier"`, `"reference"` or `"notes"`.
+#' @param keep Row index (logical, numeric or names) of the features to keep.
+#' @param cols Column index of the libraries to keep.
+#' @return A `cs_table`: a list with `counts` (numeric matrix) and `lineage` (data frame); `cs_meta()` returns the
+#'   attribute value.
+#' @export
 cs_table <- function(counts, lineage, id = "table", platform = NA_character_,
                      classifier = NA_character_, reference = NA_character_) {
   counts <- as.matrix(counts)
@@ -20,20 +44,27 @@ cs_table <- function(counts, lineage, id = "table", platform = NA_character_,
             id = id, platform = platform, classifier = classifier, reference = reference)
 }
 
+#' @rdname cs_table
+#' @export
 cs_meta <- function(tab, what) attr(tab, what, exact = TRUE)
 
+#' @rdname cs_table
+#' @export
 cs_rows <- function(tab, keep) {
   tab$counts <- tab$counts[keep, , drop = FALSE]
   tab$lineage <- tab$lineage[keep, , drop = FALSE]
   tab
 }
 
+#' @rdname cs_table
+#' @export
 cs_cols <- function(tab, cols) {
   tab$counts <- tab$counts[, cols, drop = FALSE]
   tab
 }
 
-# Sum rows that share the full lineage (e.g. ASVs with the same taxonomy)
+#' @rdname cs_table
+#' @export
 cs_collapse <- function(tab) {
   key <- do.call(paste, c(unname(as.list(tab$lineage)), sep = ";"))
   m <- rowsum(tab$counts, key, reorder = FALSE)
@@ -44,7 +75,13 @@ cs_collapse <- function(tab) {
   tab
 }
 
-# Counts aggregated to one rank for the given libraries; taxa absent from all of them are dropped
+#' Counts at one rank
+#'
+#' @param tab A `cs_table`.
+#' @param rank One of [CS_RANKS], or `"asv"` for the table's own rows.
+#' @param libs Libraries (column names) to include.
+#' @return Numeric matrix, taxa x `libs`. Features without a name at `rank` and taxa absent from all `libs` are dropped.
+#' @export
 cs_rank <- function(tab, rank = "genus", libs = colnames(tab$counts)) {
   key <- if (identical(rank, "asv")) rownames(tab$counts) else tab$lineage[[rank]]
   ok <- !is.na(key)
@@ -52,4 +89,10 @@ cs_rank <- function(tab, rank = "genus", libs = colnames(tab$counts)) {
   m[rowSums(m) > 0, , drop = FALSE]
 }
 
+#' Relative abundance per library
+#'
+#' @param m Numeric count matrix, taxa x libraries.
+#' @return `m` with each column divided by its total; a column whose total is below one (including zero) is
+#'   divided by one, so an empty column stays zero.
+#' @export
 cs_rel <- function(m) sweep(m, 2, pmax(colSums(m), 1), "/")

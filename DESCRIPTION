@@ -12,6 +12,9 @@ Imports: decontam, vegan, yaml, jsonlite, stats, utils, tools, grid, ggplot2, pa
 Suggests: testthat (>= 3.0.0), withr, SCRuB
 Remotes: Shenhav-and-Korem-labs/SCRuB
 biocViews:
-URL: https://github.com/Julio92-C/contamscope
+URL: https://github.com/Julio92-C/contamscope, https://julio92-c.github.io/contamscope/
 BugReports: https://github.com/Julio92-C/contamscope/issues
+Config/Needs/website: rmarkdown
 Config/testthat/edition: 3
+Roxygen: list(markdown = TRUE)
+Config/roxygen2/version: 8.1.2

@@ -68,6 +68,19 @@
   .fig_row(sp, full, "written", "", pf, png, csv, .fig_caption(sp, d, ctx$labs, ctx$cfg))
 }
 
+#' Draw the report figures
+#'
+#' Writes one PNG (300 dpi) and one `_data.csv` per figure, per platform, `palette.csv` and the index `figures.csv`.
+#' A figure that does not apply to the project is listed as skipped, with the reason.
+#'
+#' @param project A `cs_project` after [cs_summary()]. Without `dir`, it needs the `out_dir` that [cs_run()] sets.
+#' @param dir Output folder; defaults to `<project$out_dir>/figures`.
+#' @param stage Figure stages to draw (1, 2 or both).
+#' @param verify Check the figure data against the written tables (needs a [cs_run()] output folder; uses the
+#'   Python set-up of [cs_verify()]).
+#' @return Index of the figures (one row per figure, with its status and caption), invisibly; also written as
+#'   `figures.csv`.
+#' @export
 cs_figures <- function(project, dir = NULL, stage = 1:2, verify = TRUE) {
   .need(project, "summary", "cs_figures", "cs_summary")
   if (is.null(dir)) {

@@ -94,6 +94,17 @@
        rel = rel, libs = a, grp = grp)
 }
 
+#' Summarise composition per group
+#'
+#' Collapses each patient to one profile before averaging, then reports per group: top genera, prevalence, the
+#' core (genera present in every group), the genera beneath the top, group intersections, balanced resampling of
+#' the top share and the comparison sets.
+#'
+#' @param project A `cs_project` after [cs_filter()].
+#' @return `project` with `project$summary`, a list named by classification; each element is a list with `groups`,
+#'   `by_group`, `top`, `beneath`, `core`, `shared_all_but_last`, `intersections`, `resampling`, `comparisons`,
+#'   `comparison_genus`, `rel` (relative abundances), `libs` and `grp`.
+#' @export
 cs_summary <- function(project) {
   .need(project, "filtered", "cs_summary", "cs_filter")
   ids <- names(project$filtered)

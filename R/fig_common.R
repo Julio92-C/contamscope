@@ -49,7 +49,15 @@
              stringsAsFactors = FALSE)
 }
 
-# One taxon -> colour map for the whole project (spec §5)
+#' The project's colour for each taxon
+#'
+#' One taxon-to-colour map shared by every figure, covering genera and species. Colours pinned in the
+#' configuration's `palette` are kept; the other taxa take colours from a fixed list in order of abundance, and
+#' taxa beyond the list are grey.
+#'
+#' @param project A `cs_project` after [cs_summary()].
+#' @return Data frame with `taxon`, `rank`, `order`, `colour` and `source` (`"pinned"` or `"auto"`).
+#' @export
 cs_palette <- function(project) {
   .need(project, "summary", "cs_palette", "cs_summary")
   N <- project$config$top_n; pinned <- project$config$palette %||% list()

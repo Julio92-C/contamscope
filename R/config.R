@@ -72,6 +72,16 @@
   invisible(cfg)
 }
 
+#' Read and validate a contamscope configuration
+#'
+#' Reads the YAML file, fills defaults and stops with a message naming the problem for any invalid setting
+#' (groups, classifications, filter, decontam, SCRuB, figure options, colours).
+#'
+#' @param path Path to `contamscope.yml`.
+#' @return The configuration as a list, with `base_dir` (the file's folder, against which relative paths resolve)
+#'   and `config_md5`.
+#' @seealso [cs_init()] writes a commented template.
+#' @export
 cs_config <- function(path) {
   if (!file.exists(path)) stop("cs_config: config file not found: ", path)
   raw <- yaml::read_yaml(path)
@@ -111,6 +121,13 @@ cs_config <- function(path) {
   cfg
 }
 
+#' Resolve a path from the configuration
+#'
+#' @param cfg A configuration from [cs_config()].
+#' @param p A path; absolute paths (drive letter, leading `/`, `~` or `\`) are returned unchanged, relative ones
+#'   are taken from `cfg$base_dir`.
+#' @return The resolved path.
+#' @export
 cs_path <- function(cfg, p) {
   if (grepl("^([A-Za-z]:|/|~|\\\\)", p)) p else file.path(cfg$base_dir, p)
 }
@@ -141,6 +158,17 @@ cs_path <- function(cfg, p) {
   d
 }
 
+#' Write a template configuration
+#'
+#' Copies the package's commented `contamscope.yml` into `dir`.
+#'
+#' @param dir Existing folder to write into.
+#' @param overwrite Replace an existing `contamscope.yml`; otherwise an existing file is an error.
+#' @return The path written, invisibly.
+#' @export
+#' @examples
+#' d <- tempfile(); dir.create(d)
+#' cs_init(d)
 cs_init <- function(dir = ".", overwrite = FALSE) {
   dest <- file.path(dir, "contamscope.yml")
   if (!dir.exists(dir)) stop("cs_init: folder not found: ", dir)

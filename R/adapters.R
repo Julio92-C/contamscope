@@ -1,3 +1,12 @@
+#' Input adapters
+#'
+#' The readers behind a classification's `adapter` setting: `generic_tsv`, `biom`, `ampliseq_dada2`,
+#' `ampliseq_kraken2`, `wf16s` (amplicon) and `kraken2`, `taxpasta`, `metaphlan` (shotgun).
+#'
+#' @return A named list of functions; the names are the allowed `adapter` values.
+#' @export
+#' @examples
+#' names(cs_adapters())
 cs_adapters <- function() list(
   generic_tsv = adapt_generic_tsv, biom = adapt_biom, ampliseq_dada2 = adapt_ampliseq_dada2,
   ampliseq_kraken2 = adapt_ampliseq_kraken2, wf16s = adapt_wf16s,

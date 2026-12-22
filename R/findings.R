@@ -1,6 +1,17 @@
 .f <- function(id, value, source, unit = "", classification = NA_character_, group = NA_character_)
   list(id = id, value = value, unit = unit, classification = classification, group = group, source = source, verified = NA)
 
+#' Findings as tokens
+#'
+#' Every number a report may quote, as a list of findings. Each finding has an `id`, a `value`, a `unit`, the
+#' `classification` and `group` it belongs to (`NA` when it does not), the `source` table it comes from and a
+#' `verified` flag (`NA` until [cs_verify()] has run). Covers library, genus and read counts per group, the leading
+#' and beneath-control genera, the core, group intersections, resampling, comparison sets, the robustness and
+#' confounding results and the settings used. [cs_write()] saves the list as `findings.json`.
+#'
+#' @param project A `cs_project` after [cs_confound()].
+#' @return A list of findings.
+#' @export
 cs_findings <- function(project) {
   out <- list()
   add <- function(...) out[[length(out) + 1]] <<- .f(...)
@@ -236,6 +247,19 @@ cs_findings <- function(project) {
 .wcsv <- function(x, dir, name) if (!is.null(x)) utils::write.csv(x, file.path(dir, name), row.names = FALSE)
 .wtsv <- function(x, path) utils::write.table(x, path, sep = "\t", quote = FALSE, row.names = FALSE, na = "")
 
+#' Write every output table
+#'
+#' Writes the CSV tables (`filter_steps.csv`, `decontam_flags.csv`, `decontam_thresholds.csv`,
+#' `decontam_classes.csv`, `decontam_scores.csv`, `scrub_p.csv`, the summary tables such as `groups.csv` and
+#' `top_genera.csv`, `robust_grid.csv`, `agreement.csv`, `cross_platform.csv`, `variance_explained.csv`,
+#' `per_patient.csv`, `paired.csv`, `paired_similarity.csv` and `site_gradient.csv`; a table that does not apply is
+#' skipped). It also writes the standard-format inputs for the independent check in `standard/` (sample sheet, counts
+#' and lineage per classification, removed taxa and `params.json`), `findings.json` and `run_log.txt`.
+#'
+#' @param project A `cs_project` after [cs_confound()].
+#' @param dir Output folder (created if needed).
+#' @return `dir`, invisibly.
+#' @export
 cs_write <- function(project, dir) {
   dir.create(file.path(dir, "standard"), recursive = TRUE, showWarnings = FALSE)
   ids <- names(project$filtered)

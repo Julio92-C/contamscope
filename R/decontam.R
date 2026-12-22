@@ -4,6 +4,18 @@
   apply(m[, ok, drop = FALSE], 1, function(v) suppressWarnings(stats::cor(v, conc[ok], method = "spearman")))
 }
 
+#' Assess the negative controls
+#'
+#' Scores exactly what the filter scored (its input table, libraries and levels). Classifies each genus by its mean
+#' abundance in samples versus controls as `"sample-enriched"`, `"shared"` or `"control-dominant"`, and tabulates
+#' how many taxa, and what share of sample reads, each decontam threshold would flag, for each method and unit.
+#'
+#' @param project A `cs_project` after [cs_filter()].
+#' @param thresholds decontam thresholds to tabulate (the configured threshold is always added).
+#' @return `project` with `project$decontam`, a list of three data frames: `thresholds` (flagged taxa and sample
+#'   read percentage per classification, method, unit, level and threshold), `scores` (decontam p-values, prevalence
+#'   counts and the Spearman correlation with DNA concentration, per taxon) and `classes` (the genus classes).
+#' @export
 cs_decontam <- function(project, thresholds = c(0.01, 0.1, 0.5)) {
   .need(project, "filtered", "cs_decontam", "cs_filter")
   s <- project$samples; fold <- project$config$enrichment_fold

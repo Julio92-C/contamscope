@@ -1,0 +1,20 @@
+---
+title: "Get started"
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+```
+
+contamscope runs on a configuration file and a sample sheet. The package ships a small synthetic project.
+
+```{r}
+library(contamscope)
+cfg <- system.file("extdata", "toy", "contamscope.yml", package = "contamscope")
+p <- cs_run(cfg, out_dir = tempdir(), verify = FALSE, permutations = 99)
+list.files(p$out_dir)
+head(p$decontam$classes)
+```
+
+For your own project, write a template with `cs_init("my_project")`, edit it, and run `cs_run("my_project/contamscope.yml")`.
+Set `verify = TRUE` to recompute every table independently in Python (needs `uv` or Python with pandas).
