@@ -11,7 +11,11 @@ non-bacterial for shotgun tables), taxa below the read minimum, configured gener
 contaminants (flagged at genus, species or ASV level), and SCRuB's share when enabled. Libraries whose remaining
 depth is below the floor (filter$min_lib_reads, which may differ by group) are then left out of the analysis
 libraries. With the precomputed method, the decontaminated table supplied by the adapter is used and its
-removed reads are the first step."></head><body>
+removed reads are the first step."><script type="module">
+  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+  mermaid.initialize({ startOnLoad: false, theme: "neutral" });
+  await mermaid.run({ querySelector: "pre.mermaid" });
+</script></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
 

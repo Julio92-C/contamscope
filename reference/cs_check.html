@@ -15,7 +15,11 @@ decontam or SCRuB settings that cannot run (no batch column, libraries without a
 two libraries), a comparison whose subset_group is not one of the groups, and SCRuB enabled without the SCRuB package or on a precomputed table. Conditions that do not stop
 the analysis are reported as warnings instead: a group missing from one output, a batch without a negative
 control, and an optional column (patient, batch, dna_conc) that is entirely missing, so that check is
-skipped."></head><body>
+skipped."><script type="module">
+  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+  mermaid.initialize({ startOnLoad: false, theme: "neutral" });
+  await mermaid.run({ querySelector: "pre.mermaid" });
+</script></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
 

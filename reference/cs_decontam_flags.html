@@ -13,7 +13,11 @@ reported; unit decides which one contaminant follows. Frequency stays per librar
 concentration is a property of the library. With batch (one label per library), each batch is scored against
 its own controls and the per-batch p-values are joined by batch_combine (decontam's batch and
 batch.combine). A batch without controls gives no prevalence evidence; its libraries still enter the frequency
-test. Taxa with no reads are dropped first."></head><body>
+test. Taxa with no reads are dropped first."><script type="module">
+  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+  mermaid.initialize({ startOnLoad: false, theme: "neutral" });
+  await mermaid.run({ querySelector: "pre.mermaid" });
+</script></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
 
