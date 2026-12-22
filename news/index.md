@@ -1,0 +1,76 @@
+# Changelog
+
+## contamscope 0.2.1
+
+- Fixes the SCRuB repository path (`Shenhav-and-Korem-labs/SCRuB`) in
+  `Remotes:`, in `cs_check`’s message and in the docs. With the wrong
+  path, `remotes::install_github()` of 0.2.0 failed.
+
+## contamscope 0.2.0
+
+### Breaking changes
+
+- Non-control libraries are now called “sample” libraries, not “tissue”
+  libraries, in every written output: `tissue_mean_pct` →
+  `sample_mean_pct` (`decontam_classes.csv`), `tissue_read_pct` →
+  `sample_read_pct` (`decontam_thresholds.csv`), `tissue_enriched` →
+  `sample_enriched` (`beneath.csv`), `prev_tissue` → `prev_sample`
+  (`decontam_flags.csv`), and the class `"tissue-enriched"` →
+  `"sample-enriched"`.
+- The patient, not the library, is the unit of analysis. `cs_summary`
+  collapses each patient to one column before averaging, so means,
+  prevalences, top shares and the beneath/core/comparison tables are per
+  patient. The decontam class table is also weighted by patient. Numbers
+  from 0.1.0 outputs will move for cohorts where patients gave unequal
+  numbers of libraries.
+- The variance screen’s permutations follow MERIDIAN’s cluster design:
+  `"within"` shuffles labels inside each cluster, `"between"` exchanges
+  whole clusters. `cfg$cluster` picks the clustering column.
+
+### New features
+
+- Per-batch decontam (`filter$decontam$batch: true`): each processing
+  batch is scored against its own negative controls, and the per-batch
+  p-values are joined by `batch_combine` (`minimum`, `product` or
+  `fisher`).
+- ASV-level decontam (`levels: [asv]`): a contaminant variant is removed
+  while the rest of its genus stays. The ampliseq adapters keep each ASV
+  as its own row when ASV-level scoring is requested.
+- Optional SCRuB step after decontam (`filter$scrub`), run within each
+  batch. SCRuB is a suggested package:
+  `remotes::install_github("Shenhav-and-Korem-labs/SCRuB")`.
+- Per-group depth floor: `min_lib_reads` takes one number or one per
+  group.
+- `remove_species` beside `remove_genera`.
+- Paired tests: `cs_confound` re-tests each statement within the
+  patients who gave both groups (`paired.csv`), and a paired Bray–Curtis
+  similarity test compares each patient’s own pair with their distance
+  to other patients (`paired_similarity.csv`).
+- Decontam’s prevalence test also runs over patient-collapsed columns;
+  `filter.decontam.unit` (`library` or `patient`) decides which result
+  the removal follows.
+- `cs_findings` exposes many more tables as tokens (decontam classes,
+  beneath, resampling, comparison sets, variance explained, decontam
+  flags, libraries per patient, exchangeable-unit counts), so a report
+  can quote them without retyping numbers.
+- New figures: 14 (top species per group) and 15 (variance explained).
+- `species_unassigned` (`show`, the default, or `drop`): species figures
+  can leave out reads the classifier left above species rank, so shares
+  are of the reads assigned to a species.
+- Multi-panel figures put the shared legend in its own row above the
+  panels, so each panel title sits directly over its plot.
+
+### Other changes
+
+- Balanced resampling draws patients at the smallest group’s patient
+  count, with replacement.
+- Figure 02 orders controls by their own numbering.
+- The independent verifier (`inst/verify`) collapses patients and checks
+  ASV and SCRuB removals.
+
+## contamscope 0.1.0
+
+- First version: adapters (ampliseq, Kraken2/Bracken, taxprofiler
+  taxpasta, MetaPhlAn), one filter, decontam, composition summary,
+  robustness and confounding checks, independent verification, 13 report
+  figures, and the report draft and tracked-change rounds tools.
