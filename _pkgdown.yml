@@ -2,6 +2,14 @@ url: https://julio92-c.github.io/contamscope/
 destination: pkgdown-site
 template:
   bootstrap: 5
+  includes:
+    # GitHub draws the README's ```mermaid block; pkgdown leaves it as <pre class="mermaid">, so draw it here
+    in_header: |
+      <script type="module">
+        import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+        mermaid.initialize({ startOnLoad: false, theme: "neutral" });
+        await mermaid.run({ querySelector: "pre.mermaid" });
+      </script>
 reference:
   - title: Run an analysis
     contents: [cs_init, cs_run, cs_config, cs_figures, cs_draft_source]
