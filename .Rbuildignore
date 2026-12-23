@@ -13,3 +13,6 @@ __pycache__
 ^\.github$
 ^vignettes/articles$
 ^pkgdown-site$
+^Dockerfile$
+^\.dockerignore$
+^docker$
