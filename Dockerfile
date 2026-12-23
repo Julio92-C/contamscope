@@ -6,8 +6,9 @@ LABEL org.opencontainers.image.source="https://github.com/Julio92-C/contamscope"
 COPY --from=ghcr.io/astral-sh/uv:0.11 /uv /uvx /usr/local/bin/
 # The report tools' virtualenv lives outside the R library (which may be read-only for non-root users).
 # UV_PROJECT_ENVIRONMENT stays set at runtime so `uv run --project <report>` finds the same environment.
+# UV_NO_DEV=1 makes runtime `uv run` skip the dev group (pytest), matching the `uv sync --no-dev` below.
 ENV UV_PYTHON_INSTALL_DIR=/opt/uv/python UV_CACHE_DIR=/opt/uv/cache UV_LINK_MODE=copy \
-    UV_PROJECT_ENVIRONMENT=/opt/uv/report-venv
+    UV_PROJECT_ENVIRONMENT=/opt/uv/report-venv UV_NO_DEV=1
 
 # R dependencies (binaries from Posit Package Manager, set by rocker)
 RUN Rscript -e "install.packages(c('BiocManager','remotes','yaml','jsonlite','vegan','ggplot2','patchwork','testthat','withr'))" \
@@ -23,7 +24,7 @@ RUN uv python install 3.12 \
  && uv run --with pandas python -c "import pandas" \
  && REPORT=$(Rscript -e "cat(system.file('report', package = 'contamscope'))") \
  && uv sync --project "$REPORT" --no-dev \
- && chmod -R a+rX /opt/uv
+ && chmod -R a+rX /opt/uv && chmod -R a+rwX /opt/uv/cache
 
 # Runtime: only the cache, so the offline smoke test and offline users never touch the network
 ENV UV_OFFLINE=1
