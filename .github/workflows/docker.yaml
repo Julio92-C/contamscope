@@ -1,0 +1,58 @@
+name: docker
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+    paths:
+      - 'Dockerfile'
+      - '.dockerignore'
+      - 'docker/**'
+      - '.github/workflows/docker.yaml'
+      - 'DESCRIPTION'
+      - 'R/**'
+      - 'inst/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+  packages: write
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Version from DESCRIPTION
+        id: v
+        run: |
+          v=$(grep '^Version:' DESCRIPTION | awk '{print $2}')
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          if [ "${GITHUB_REF_TYPE}" = "tag" ] && [ "${GITHUB_REF_NAME}" != "v$v" ]; then
+            echo "tag ${GITHUB_REF_NAME} does not match DESCRIPTION version $v"; exit 1; fi
+      - uses: docker/setup-buildx-action@v3
+      - name: Build (load locally for the smoke test)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: contamscope:test
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Smoke test, without network
+        run: docker run --rm -i --network none contamscope:test Rscript /dev/stdin < docker/smoke.R
+      - name: Log in to GHCR
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Push
+        if: github.event_name != 'pull_request'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ghcr.io/julio92-c/contamscope:${{ steps.v.outputs.version }}
+            ghcr.io/julio92-c/contamscope:latest
+          cache-from: type=gha
