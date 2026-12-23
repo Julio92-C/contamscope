@@ -10,6 +10,7 @@ on:
       - 'docker/**'
       - '.github/workflows/docker.yaml'
       - 'DESCRIPTION'
+      - 'NAMESPACE'
       - 'R/**'
       - 'inst/**'
   workflow_dispatch:
