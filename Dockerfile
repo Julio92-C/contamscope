@@ -23,11 +23,13 @@ RUN R CMD INSTALL /opt/contamscope \
 RUN uv python install 3.12 \
  && uv run --with pandas python -c "import pandas" \
  && REPORT=$(Rscript -e "cat(system.file('report', package = 'contamscope'))") \
- && uv sync --project "$REPORT" --no-dev \
+ && UV_PROJECT_ENVIRONMENT=/opt/uv/report-venv uv sync --project "$REPORT" --no-dev \
  && chmod -R a+rX /opt/uv && chmod -R a+rwX /opt/uv/cache
 
 # Runtime: only the cache, so the offline smoke test and offline users never touch the network
 ENV UV_OFFLINE=1
+# contamscope-draft and contamscope-round (absolute shebangs into the venv), after R and the system tools
+ENV PATH="$PATH:/opt/uv/report-venv/bin"
 
 WORKDIR /work
 CMD ["R"]
