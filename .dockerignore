@@ -1,0 +1,12 @@
+.git
+.github
+pkgdown-site
+docs
+dev
+skill
+data-raw
+**/.venv
+**/__pycache__
+**/.pytest_cache
+*.Rcheck
+*.tar.gz

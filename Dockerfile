@@ -1,0 +1,32 @@
+FROM rocker/r-ver:4.5.0
+LABEL org.opencontainers.image.source="https://github.com/Julio92-C/contamscope" \
+      org.opencontainers.image.description="contamscope: taxonomy and contaminant assessment for low-biomass microbiome data" \
+      org.opencontainers.image.licenses="MIT"
+
+COPY --from=ghcr.io/astral-sh/uv:0.11 /uv /uvx /usr/local/bin/
+# The report tools' virtualenv lives outside the R library (which may be read-only for non-root users).
+# UV_PROJECT_ENVIRONMENT stays set at runtime so `uv run --project <report>` finds the same environment.
+ENV UV_PYTHON_INSTALL_DIR=/opt/uv/python UV_CACHE_DIR=/opt/uv/cache UV_LINK_MODE=copy \
+    UV_PROJECT_ENVIRONMENT=/opt/uv/report-venv
+
+# R dependencies (binaries from Posit Package Manager, set by rocker)
+RUN Rscript -e "install.packages(c('BiocManager','remotes','yaml','jsonlite','vegan','ggplot2','patchwork','testthat','withr'))" \
+ && Rscript -e "BiocManager::install('decontam', update = FALSE, ask = FALSE)" \
+ && Rscript -e "remotes::install_github('Shenhav-and-Korem-labs/SCRuB', upgrade = 'never')"
+
+COPY . /opt/contamscope
+RUN R CMD INSTALL /opt/contamscope \
+ && rm -rf /opt/contamscope
+
+# Python: pandas for cs_verify, and the report tools' environment, cached for offline use
+RUN uv python install 3.12 \
+ && uv run --with pandas python -c "import pandas" \
+ && REPORT=$(Rscript -e "cat(system.file('report', package = 'contamscope'))") \
+ && uv sync --project "$REPORT" --no-dev \
+ && chmod -R a+rX /opt/uv
+
+# Runtime: only the cache, so the offline smoke test and offline users never touch the network
+ENV UV_OFFLINE=1
+
+WORKDIR /work
+CMD ["R"]
