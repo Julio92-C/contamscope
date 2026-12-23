@@ -123,6 +123,28 @@ The verification, the report draft and the rounds use Python through
 [uv](https://docs.astral.sh/uv/) (`inst/report`, `inst/verify`); no
 other setup is needed.
 
+### 🐳 Docker
+
+Everything in one image (R, contamscope, decontam, SCRuB, uv, the report
+tools):
+
+``` R
+docker run --rm -v "$PWD:/work" ghcr.io/julio92-c/contamscope:0.2.1 \
+  Rscript -e 'contamscope::cs_run("contamscope.yml")'
+```
+
+Paths in `contamscope.yml` are relative to the folder you mount at
+`/work`.
+
+The report tools are on the path inside the container, for example
+`docker run --rm -v "$PWD:/work" ghcr.io/julio92-c/contamscope:0.2.1 contamscope-draft <out_dir>/draft_source.md --check`
+(drop `--check` to write `report_round1.docx`), and
+`contamscope-round report_round1.docx edits.yml` after your edits.
+
+In PowerShell, mount with `-v ${PWD}:/work` and double the single quotes
+inside the R expression:
+`Rscript -e 'contamscope::cs_run(''contamscope.yml'')'`.
+
 ------------------------------------------------------------------------
 
 ## ⚡ Quick start
