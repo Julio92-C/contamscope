@@ -17,7 +17,7 @@ does not run, it warns and returns \code{project} unchanged.
 }
 \description{
 Recomputes the written tables in Python (pandas), separately from the R code, and compares. Uses the
-configuration's \code{verify$python}, else \verb{uv run --with pandas python} when \code{uv} is installed, else \code{python}. Writes
+configuration's \code{verify$python}, else \verb{uv run --no-project --with pandas python} when \code{uv} is installed, else \code{python}. Writes
 \code{verify_results.csv} and \code{verify_log.txt} to \code{dir}, sets each finding's \code{verified} flag in \code{findings.json} and
 adds a line to \code{run_log.txt}.
 }
