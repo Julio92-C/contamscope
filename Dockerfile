@@ -13,7 +13,7 @@ ENV UV_PYTHON_INSTALL_DIR=/opt/uv/python UV_CACHE_DIR=/opt/uv/cache UV_LINK_MODE
 # R dependencies (binaries from Posit Package Manager, set by rocker)
 RUN Rscript -e "install.packages(c('BiocManager','remotes','yaml','jsonlite','vegan','ggplot2','patchwork','testthat','withr'))" \
  && Rscript -e "BiocManager::install('decontam', update = FALSE, ask = FALSE)" \
- && Rscript -e "remotes::install_github('Shenhav-and-Korem-labs/SCRuB', upgrade = 'never')"
+ && Rscript -e "remotes::install_github('Shenhav-and-Korem-labs/SCRuB@13366bf68c801ebaa1d40a47459950e297587e8a', upgrade = 'never')"
 
 COPY . /opt/contamscope
 RUN R CMD INSTALL /opt/contamscope \
@@ -21,7 +21,7 @@ RUN R CMD INSTALL /opt/contamscope \
 
 # Python: pandas for cs_verify, and the report tools' environment, cached for offline use
 RUN uv python install 3.12 \
- && uv run --with pandas python -c "import pandas" \
+ && uv run --no-project --with pandas python -c "import pandas" \
  && REPORT=$(Rscript -e "cat(system.file('report', package = 'contamscope'))") \
  && UV_PROJECT_ENVIRONMENT=/opt/uv/report-venv uv sync --project "$REPORT" --no-dev \
  && chmod -R a+rX /opt/uv && chmod -R a+rwX /opt/uv/cache
