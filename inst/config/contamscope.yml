@@ -57,7 +57,7 @@ species_unassigned: show            # show | drop: reads left above species rank
                                     #   or are left out so the shares are of reads assigned to a species (drop)
 seed: 1
 out_dir: results/contamscope
-verify: {}                            # e.g. {python: "uv run --with pandas python"}
+verify: {}                            # e.g. {python: "uv run --no-project --with pandas python"}
 
 # figures (cs_figures) — all optional
 labels:                               # the words used in every figure title, axis, legend and caption

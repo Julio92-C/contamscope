@@ -95,3 +95,18 @@ test_that("verify.py reports only findings that exist (a group with libraries bu
     expect_true(all(p$verify$pass), info = paste(p$verify$id[!p$verify$pass], collapse = "; "))
   }
 })
+
+test_that("the default verifier command ignores a pyproject.toml in the working directory", {
+  skip_if(!nzchar(Sys.which("uv")), "uv is not installed")
+  proj <- withr::local_tempdir()
+  writeLines(c("[project]", 'name = "userproj"', 'version = "0"', 'requires-python = ">=3.10"',
+               'dependencies = ["userproj-missing @ file:///nonexistent/userproj_missing-0-py3-none-any.whl"]'),
+             file.path(proj, "pyproject.toml"))
+  script <- file.path(proj, "ok.py")
+  writeLines(c("import pandas", 'print("PANDAS OK")'), script)
+  withr::local_dir(proj)
+  parts <- .verify_cmd(list())
+  log <- suppressWarnings(system2(parts[1], c(parts[-1], shQuote(script)), stdout = TRUE, stderr = TRUE))
+  expect_true("PANDAS OK" %in% log, info = paste(log, collapse = "\n"))
+  expect_setequal(list.files(proj, all.files = TRUE, no.. = TRUE), c("ok.py", "pyproject.toml"))
+})

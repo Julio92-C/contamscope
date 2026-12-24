@@ -1,6 +1,6 @@
 Package: contamscope
 Title: Exploratory Taxonomy and Contaminant Assessment for Low-Biomass Microbiome Data
-Version: 0.2.1
+Version: 0.2.2
 Authors@R: person("Julio C.", "Ortega Cambara", email = "juliocesar921016@gmail.com", role = c("aut", "cre"))
 Description: Reads taxonomic profiles from several pipelines into one format, applies one filter,
     assesses negative controls with decontam, summarises composition along sample groups and checks
