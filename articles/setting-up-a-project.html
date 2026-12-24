@@ -31,7 +31,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">contamscope</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.2</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -77,7 +77,7 @@
       <h1>Setting up a project</h1>
             
       
-      <small class="dont-index">Source: <a href="https://github.com/Julio92-C/contamscope/blob/main/vignettes/articles/setting-up-a-project.Rmd" class="external-link"><code>vignettes/articles/setting-up-a-project.Rmd</code></a></small>
+      <small class="dont-index">Source: <a href="https://github.com/Julio92-C/contamscope/blob/v0.2.2/vignettes/articles/setting-up-a-project.Rmd" class="external-link"><code>vignettes/articles/setting-up-a-project.Rmd</code></a></small>
       <div class="d-none name"><code>setting-up-a-project.Rmd</code></div>
     </div>
 
@@ -258,7 +258,7 @@ quick:</p>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">p</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cs_run.html">cs_run</a></span><span class="op">(</span><span class="va">toy_cfg</span>, out_dir <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, verify <span class="op">=</span> <span class="cn">FALSE</span>, permutations <span class="op">=</span> <span class="fl">99</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/basename.html" class="external-link">basename</a></span><span class="op">(</span><span class="va">p</span><span class="op">$</span><span class="va">out_dir</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] "2026-12-23_toy"</span></span>
+<span><span class="co">#&gt; [1] "2026-12-24_toy"</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.files.html" class="external-link">list.files</a></span><span class="op">(</span><span class="va">p</span><span class="op">$</span><span class="va">out_dir</span><span class="op">)</span>, <span class="fl">8</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] "agreement.csv"        "beneath.csv"          "comparison_genus.csv"</span></span>
 <span><span class="co">#&gt; [4] "comparison_sets.csv"  "core.csv"             "cross_platform.csv"  </span></span>

@@ -17,7 +17,7 @@ library(contamscope)
 toy_cfg <- system.file("extdata", "toy", "contamscope.yml", package = "contamscope")
 p <- cs_run(toy_cfg, out_dir = tempdir(), verify = FALSE, permutations = 99)
 basename(p$out_dir)
-#> [1] "2026-12-23_toy"
+#> [1] "2026-12-24_toy"
 ```
 
 `p$out_dir` is the dated output folder that

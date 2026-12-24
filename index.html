@@ -33,7 +33,7 @@
 
     <a class="navbar-brand me-2" href="index.html">contamscope</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.2</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -143,21 +143,21 @@
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># a released version (decontam comes from Bioconductor, so set its repositories first)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/options.html" class="external-link">options</a></span><span class="op">(</span>repos <span class="op">=</span> <span class="fu">BiocManager</span><span class="fu">::</span><span class="fu">repositories</span><span class="op">(</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="fu">remotes</span><span class="fu">::</span><span class="fu">install_github</span><span class="op">(</span><span class="st">"Julio92-C/contamscope@v0.2.1"</span><span class="op">)</span></span>
+<span><span class="fu">remotes</span><span class="fu">::</span><span class="fu">install_github</span><span class="op">(</span><span class="st">"Julio92-C/contamscope@v0.2.2"</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># or from a downloaded release tarball (Releases page) or a clone of the repo:</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"yaml"</span>, <span class="st">"jsonlite"</span>, <span class="st">"vegan"</span>, <span class="st">"ggplot2"</span>, <span class="st">"patchwork"</span><span class="op">)</span><span class="op">)</span>; <span class="fu">BiocManager</span><span class="fu">::</span><span class="fu">install</span><span class="op">(</span><span class="st">"decontam"</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">"contamscope_0.2.1.tar.gz"</span>, repos <span class="op">=</span> <span class="cn">NULL</span>, type <span class="op">=</span> <span class="st">"source"</span><span class="op">)</span>   <span class="co"># or "." from the repo folder</span></span></code></pre></div>
+<span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">"contamscope_0.2.2.tar.gz"</span>, repos <span class="op">=</span> <span class="cn">NULL</span>, type <span class="op">=</span> <span class="st">"source"</span><span class="op">)</span>   <span class="co"># or "." from the repo folder</span></span></code></pre></div>
 <p>The optional SCRuB step needs <code>remotes::install_github("Shenhav-and-Korem-labs/SCRuB")</code>. Changes between versions are in <a href="NEWS.html">NEWS.md</a>.</p>
 <p>The verification, the report draft and the rounds use Python through <a href="https://docs.astral.sh/uv/" class="external-link">uv</a> (<code>inst/report</code>, <code>inst/verify</code>); no other setup is needed.</p>
 <div class="section level3">
 <h3 id="whale-docker">🐳 Docker<a class="anchor" aria-label="anchor" href="#whale-docker"></a>
 </h3>
 <p>Everything in one image (R, contamscope, decontam, SCRuB, uv, the report tools):</p>
-<div class="sourceCode" id="cb3"><pre class="sourceCode R"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" tabindex="-1"></a>docker run <span class="sc">--</span>rm <span class="sc">-</span>v <span class="st">"$PWD:/work"</span> ghcr.io<span class="sc">/</span>julio92<span class="sc">-</span>c<span class="sc">/</span>contamscope<span class="sc">:</span><span class="dv">0</span>.<span class="fl">2.1</span> \</span>
+<div class="sourceCode" id="cb3"><pre class="sourceCode R"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" tabindex="-1"></a>docker run <span class="sc">--</span>rm <span class="sc">-</span>v <span class="st">"$PWD:/work"</span> ghcr.io<span class="sc">/</span>julio92<span class="sc">-</span>c<span class="sc">/</span>contamscope<span class="sc">:</span><span class="dv">0</span>.<span class="fl">2.2</span> \</span>
 <span id="cb3-2"><a href="#cb3-2" tabindex="-1"></a>  Rscript <span class="sc">-</span>e <span class="st">'contamscope::cs_run("contamscope.yml")'</span></span></code></pre></div>
 <p>Paths in <code>contamscope.yml</code> are relative to the folder you mount at <code>/work</code>.</p>
-<p>The report tools are on the path inside the container, for example <code>docker run --rm -v "$PWD:/work" ghcr.io/julio92-c/contamscope:0.2.1 contamscope-draft &lt;out_dir&gt;/draft_source.md --check</code> (drop <code>--check</code> to write <code>report_round1.docx</code>), and <code>contamscope-round report_round1.docx edits.yml</code> after your edits.</p>
+<p>The report tools are on the path inside the container, for example <code>docker run --rm -v "$PWD:/work" ghcr.io/julio92-c/contamscope:0.2.2 contamscope-draft &lt;out_dir&gt;/draft_source.md --check</code> (drop <code>--check</code> to write <code>report_round1.docx</code>), and <code>contamscope-round report_round1.docx edits.yml</code> after your edits.</p>
 <p>In PowerShell, mount with <code>-v ${PWD}:/work</code> and double the single quotes inside the R expression: <code>Rscript -e 'contamscope::cs_run(''contamscope.yml'')'</code>.</p>
 <hr>
 </div>
