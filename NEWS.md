@@ -1,3 +1,10 @@
+# contamscope 0.2.2
+
+* The Python verification (`cs_verify` and the figure check) ignores a `pyproject.toml` in the working directory.
+  Before, `uv` treated that folder as a project: it could write a `.venv` there, and the verification did not run if
+  the project could not be built. A custom `verify$python` command is used as given.
+* The Docker image installs SCRuB from a fixed commit, so rebuilds use the same version.
+
 # contamscope 0.2.1
 
 * Fixes the SCRuB repository path (`Shenhav-and-Korem-labs/SCRuB`) in `Remotes:`, in `cs_check`'s message and in
