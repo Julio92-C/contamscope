@@ -28,7 +28,10 @@ test_that("02 control composition: shares add to 100 per control, top N plus Oth
   b <- ggplot2::ggplot_build(.spec_02()$plot(d, ctx))
   cols <- .taxon_colours(d$genus, ctx$pal)
   expect_setequal(unique(b$data[[1]]$fill), unique(cols))
-  expect_true(is.expression(b$plot$scales$get_scales("fill")$get_labels()))
+  # an expression in ggplot2 3, a list of calls in ggplot2 4
+  labs <- as.list(b$plot$scales$get_scales("fill")$get_labels())
+  italic <- vapply(labs, function(l) is.call(l) && identical(l[[1]], as.name("italic")), TRUE)
+  expect_equal(sum(italic), length(setdiff(unique(d$genus), "Other")))
   cap <- .spec_02()$caption(d, .cs_labels(list(labels = list(controls = "blanks"))))
   expect_match(cap, "^Blanks by type: ")
   expect_match(cap, "PCR")

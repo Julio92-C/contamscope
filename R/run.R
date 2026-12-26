@@ -34,6 +34,15 @@ cs_run <- function(config, out_dir = NULL, verify = TRUE, permutations = 999) {
   if (length(py) > 1 || file.exists(py)) as.character(py) else strsplit(py, " ", fixed = TRUE)[[1]]
 }
 
+# Runs a verifier script and returns its output lines. A missing program gives the same message on every platform
+# (system2's own error differs between Windows and Unix)
+.run_verifier <- function(parts, script, args) {
+  if (!nzchar(Sys.which(parts[1]))) return(sprintf("'%s' not found", parts[1]))
+  tryCatch(
+    suppressWarnings(system2(parts[1], c(parts[-1], shQuote(script), shQuote(args)), stdout = TRUE, stderr = TRUE)),
+    error = function(e) conditionMessage(e))
+}
+
 #' Verify the outputs independently
 #'
 #' Recomputes the written tables in Python (pandas), separately from the R code, and compares. Uses the
@@ -51,9 +60,7 @@ cs_verify <- function(project, dir) {
   script <- system.file("verify", "verify.py", package = "contamscope", mustWork = TRUE)
   res <- file.path(dir, "verify_results.csv")
   if (file.exists(res)) file.remove(res)
-  log <- tryCatch(
-    suppressWarnings(system2(parts[1], c(parts[-1], shQuote(script), shQuote(dir)), stdout = TRUE, stderr = TRUE)),
-    error = function(e) conditionMessage(e))
+  log <- .run_verifier(parts, script, dir)
   writeLines(log, file.path(dir, "verify_log.txt"))
   run_log <- function(line) cat(line, "\n", sep = "", file = file.path(dir, "run_log.txt"), append = TRUE)
   if (!file.exists(res)) {

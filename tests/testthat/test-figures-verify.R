@@ -1,7 +1,5 @@
-has_py <- function() nzchar(Sys.which("uv")) || nzchar(Sys.which("python"))
-
 test_that("cs_figures after cs_run writes stage-1 figures and passes the independent check", {
-  skip_if_not(has_py(), "no Python available")
+  skip_if_not(has_py(), "no uv, and no python with pandas")
   out <- tempfile("csfig")
   p <- suppressWarnings(cs_run(toy_config(), out_dir = out, verify = FALSE, permutations = 99))
   expect_message(idx <- cs_figures(p, stage = 1), "figure check: \\d+ of \\d+ checks passed")
@@ -17,7 +15,7 @@ test_that("cs_figures after cs_run writes stage-1 figures and passes the indepen
 })
 
 test_that("the figure check fails when a plotted number is changed", {
-  skip_if_not(has_py(), "no Python available")
+  skip_if_not(has_py(), "no uv, and no python with pandas")
   out <- tempfile("csfig")
   p <- suppressWarnings(cs_run(toy_config(), out_dir = out, verify = FALSE, permutations = 99))
   suppressMessages(cs_figures(p, stage = 1))
@@ -35,7 +33,7 @@ test_that("the figure check is skipped without a cs_run output folder", {
 })
 
 test_that("the figure check fails when a group, a classification or a step is missing from the data", {
-  skip_if_not(has_py(), "no Python available")
+  skip_if_not(has_py(), "no uv, and no python with pandas")
   out <- tempfile("csfig")
   p <- suppressWarnings(cs_run(toy_config(), out_dir = out, verify = FALSE, permutations = 99))
   suppressMessages(cs_figures(p, stage = 1))

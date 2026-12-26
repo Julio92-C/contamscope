@@ -120,7 +120,7 @@ test_that("SCRuB is refused on a precomputed table", {
 
 test_that("a full run with ASV-level decontam and SCRuB passes the independent verification", {
   skip_if_not_installed("SCRuB")
-  skip_if_not(nzchar(Sys.which("uv")) || nzchar(Sys.which("python")), "no Python available")
+  skip_if_not(has_py(), "no uv, and no python with pandas")
   d <- withr::local_tempdir()
   file.copy(list.files(dirname(toy_config()), full.names = TRUE), d)
   y <- yaml::read_yaml(file.path(d, "contamscope.yml"))

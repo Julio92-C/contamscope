@@ -65,7 +65,7 @@ test_that("a shotgun project runs end to end; host and unclassified reads are th
       list(id = "mpa", platform = "MetaPhlAn", adapter = "metaphlan", path = sg("metaphlan_merged.tsv"),
            sample_regex = "^(.*)_profile$", classifier = "MetaPhlAn", reference = "mpa")),
     filter = list(min_reads_taxon = 1, min_lib_reads = 1, decontam = list(method = "none"))), file.path(d, "contamscope.yml"))
-  skip_if_not(nzchar(Sys.which("uv")) || nzchar(Sys.which("python")), "no Python for the verification")
+  skip_if_not(has_py(), "no uv, and no python with pandas")
   p <- suppressMessages(suppressWarnings(cs_run(file.path(d, "contamscope.yml"), out_dir = file.path(d, "out"),
                                                 verify = TRUE, permutations = 9)))
   expect_false("k2" %in% p$pending)                                                   # a glob path is read
