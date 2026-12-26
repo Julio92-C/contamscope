@@ -18,7 +18,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">contamscope</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -54,6 +54,12 @@
       <small>Source: <a href="https://github.com/Julio92-C/contamscope/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.2.3" id="contamscope-023">contamscope 0.2.3<a class="anchor" aria-label="anchor" href="#contamscope-023"></a></h2>
+<ul><li>When the Python program for the verification is missing, <code>cs_verify</code> says that it was not found on every platform. Before, only Windows did.</li>
+<li>The tests pass with ggplot2 4, and on machines where Python has no pandas (the verification tests are skipped there). The figures and results do not change.</li>
+<li>The R code is ASCII only, as <code>R CMD check</code> asks.</li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.2.2" id="contamscope-022">contamscope 0.2.2<a class="anchor" aria-label="anchor" href="#contamscope-022"></a></h2>
 <ul><li>The Python verification (<code>cs_verify</code> and the figure check) ignores a <code>pyproject.toml</code> in the working directory. Before, <code>uv</code> treated that folder as a project: it could write a <code>.venv</code> there, and the verification did not run if the project could not be built. A custom <code>verify$python</code> command is used as given.</li>
