@@ -6,6 +6,9 @@
   "reads the classifier left above species rank are not counted, so shares are of the reads assigned to a species" else
   "reads without a species as unassigned"
 
+# names used inside label_bquote()
+utils::globalVariables(c(".", "genus", "italic"))
+
 .spec_11 <- function() list(
   id = "11", name = "species_within_genus", stage = 2,
   title = "Species within the top genera ({sample} libraries)",

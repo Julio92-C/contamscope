@@ -1,7 +1,5 @@
-has_py <- function() nzchar(Sys.which("uv")) || nzchar(Sys.which("python"))
-
 test_that("the independent re-computation agrees with the engine on the toy dataset", {
-  skip_if_not(has_py(), "no Python available")
+  skip_if_not(has_py(), "no uv, and no python with pandas")
   p <- suppressMessages(suppressWarnings(cs_run(toy_config(), out_dir = tempfile("csver"), verify = TRUE, permutations = 99)))
   expect_gt(nrow(p$verify), 100)
   expect_true(all(p$verify$pass), info = paste(p$verify$id[!p$verify$pass], collapse = "; "))
@@ -17,7 +15,7 @@ test_that("the independent re-computation agrees with the engine on the toy data
 })
 
 test_that("a tampered finding is caught", {
-  skip_if_not(has_py(), "no Python available")
+  skip_if_not(has_py(), "no uv, and no python with pandas")
   p <- suppressMessages(suppressWarnings(cs_run(toy_config(), out_dir = tempfile("cstamp"), verify = FALSE, permutations = 99)))
   fpath <- file.path(p$out_dir, "findings.json")
   fj <- jsonlite::read_json(fpath)
@@ -84,7 +82,7 @@ make_nogenus_dir <- function(a_genus) {
 }
 
 test_that("verify.py reports only findings that exist (a group with libraries but no genera)", {
-  skip_if_not(has_py(), "no Python available")
+  skip_if_not(has_py(), "no uv, and no python with pandas")
   for (a_genus in c(TRUE, FALSE)) {
     d <- make_nogenus_dir(a_genus)
     p <- suppressMessages(suppressWarnings(cs_verify(list(config = list(verify = list())), d)))

@@ -1,3 +1,11 @@
+# contamscope 0.2.3
+
+* When the Python program for the verification is missing, `cs_verify` says that it was not found on every platform.
+  Before, only Windows did.
+* The tests pass with ggplot2 4, and on machines where Python has no pandas (the verification tests are skipped
+  there). The figures and results do not change.
+* The R code is ASCII only, as `R CMD check` asks.
+
 # contamscope 0.2.2
 
 * The Python verification (`cs_verify` and the figure check) ignores a `pyproject.toml` in the working directory.

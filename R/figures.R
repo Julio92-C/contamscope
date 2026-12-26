@@ -127,9 +127,7 @@ cs_figures <- function(project, dir = NULL, stage = 1:2, verify = TRUE) {
   script <- system.file("verify", "verify_figures.py", package = "contamscope", mustWork = TRUE)
   res <- file.path(dir, "verify_figures.csv")
   if (file.exists(res)) file.remove(res)
-  log <- tryCatch(
-    suppressWarnings(system2(parts[1], c(parts[-1], shQuote(script), shQuote(out), shQuote(dir)), stdout = TRUE, stderr = TRUE)),
-    error = function(e) conditionMessage(e))
+  log <- .run_verifier(parts, script, c(out, dir))
   writeLines(log, file.path(dir, "verify_figures_log.txt"))
   ok <- FALSE
   if (!file.exists(res)) {

@@ -1,3 +1,10 @@
+# TRUE when the default verifier command can run: uv, or a python that has pandas
+has_py <- function() {
+  if (nzchar(Sys.which("uv"))) return(TRUE)
+  if (!nzchar(Sys.which("python"))) return(FALSE)
+  identical(suppressWarnings(system2("python", c("-c", shQuote("import pandas")), stdout = FALSE, stderr = FALSE)), 0L)
+}
+
 .toy_cache <- new.env()
 toy_config <- function() system.file("extdata", "toy", "contamscope.yml", package = "contamscope", mustWork = TRUE)
 toy_project <- function(stage = c("filter", "decontam", "summary", "robust", "confound")) {

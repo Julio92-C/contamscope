@@ -1,6 +1,6 @@
 # cs_draft_source: the report skeleton for contamscope-draft (spec 2026-10-14-report-draft-design.md)
 
-.PH <- "«…»"   # «…», a decision or text still to write
+.PH <- "\u00ab\u2026\u00bb"   # «…», a decision or text still to write
 
 #' Write the report skeleton
 #'
