@@ -97,7 +97,12 @@ flowchart LR
 ## 📦 Install
 
 ```r
-# a released version (decontam comes from Bioconductor, so set its repositories first)
+# the current version, ready built from r-universe (decontam comes from Bioconductor, so its repositories are listed too)
+# if BiocManager is missing: install.packages("BiocManager")
+install.packages("contamscope",
+  repos = c("https://julio92-c.r-universe.dev", BiocManager::repositories()))
+
+# or a fixed released version from GitHub:
 options(repos = BiocManager::repositories())
 remotes::install_github("Julio92-C/contamscope@v0.2.3")
 
