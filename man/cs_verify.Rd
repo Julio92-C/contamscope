@@ -13,7 +13,8 @@ cs_verify(project, dir)
 }
 \value{
 \code{project} with \code{project$verify} (one row per check); warns if any check fails. When the verification
-does not run, it warns and returns \code{project} unchanged.
+does not run, it warns and returns \code{project} unchanged, or stops if the configuration has
+\code{verify: {required: true}} (the tables are already written).
 }
 \description{
 Recomputes the written tables in Python (pandas), separately from the R code, and compares. Uses the
