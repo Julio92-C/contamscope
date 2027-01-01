@@ -15,7 +15,8 @@ and \code{config_md5}.
 }
 \description{
 Reads the YAML file, fills defaults and stops with a message naming the problem for any invalid setting
-(groups, classifications, filter, decontam, SCRuB, figure options, colours).
+(groups, classifications, filter, decontam, SCRuB, figure options, colours). A key it does not know, such as a
+misspelled setting, also stops it; unknown keys and unknown adapters are all listed in one error.
 }
 \seealso{
 \code{\link[=cs_init]{cs_init()}} writes a commented template.

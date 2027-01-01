@@ -45,6 +45,43 @@
   sc
 }
 
+# Every key a configuration may hold, by section. A key outside these stops cs_config: a misspelled setting would
+# otherwise be ignored and the default used. SCRuB, comparisons and labels have their own checks.
+.CONFIG_KEYS <- list(
+  top = c("project", "sample_sheet", "columns", "groups", "comparisons", "variables", "site", "cluster",
+          "classifications", "filter", "enrichment_fold", "top_n", "high_load", "fold_change", "species_unassigned",
+          "seed", "out_dir", "verify", "labels", "palette", "group_colours", "report"),
+  columns = c("sample_code", "group", "is_control", "patient", "batch", "run", "control_type", "dna_conc", "site"),
+  site = "proximal",
+  filter = c("min_reads_taxon", "min_lib_reads", "remove_genera", "remove_species", "decontam", "scrub"),
+  decontam = c("method", "threshold", "levels", "libraries", "unit", "batch", "batch_combine"),
+  verify = c("python", "required"),
+  report = c("title", "authors"),
+  classification = c("id", "platform", "adapter", "path", "classifier", "reference", "decontam", "lineage", "taxonomy",
+                     "asv_table", "decontaminated", "pattern", "sample_regex", "profiler"))
+
+# Stops with every unknown key and every unknown adapter of the configuration as written in the file
+.check_keys <- function(raw) {
+  errs <- character(0)
+  chk <- function(x, section, where) {
+    bad <- setdiff(names(x), c(.CONFIG_KEYS[[section]], ""))
+    if (length(bad)) errs <<- c(errs, sprintf("%s: unknown key(s) %s (allowed: %s)", where,
+      paste0("'", bad, "'", collapse = ", "), paste(.CONFIG_KEYS[[section]], collapse = ", ")))
+  }
+  chk(raw, "top", "top level")
+  for (s in c("columns", "site", "filter", "verify", "report")) chk(raw[[s]], s, s)
+  if (is.list(raw[["filter"]])) chk(raw[["filter"]][["decontam"]], "decontam", "filter$decontam")
+  for (x in raw[["classifications"]]) if (is.list(x)) {
+    id <- as.character(x[["id"]] %||% "?")
+    chk(x, "classification", sprintf("classification '%s'", id))
+    chk(x[["decontam"]], "decontam", sprintf("classification '%s' decontam", id))
+    ad <- x[["adapter"]]
+    if (!is.null(ad) && !ad %in% names(cs_adapters()))
+      errs <- c(errs, sprintf("unknown adapter '%s' for %s (known: %s)", ad, id, paste(names(cs_adapters()), collapse = ", ")))
+  }
+  if (length(errs)) stop("cs_config found problems:\n- ", paste(errs, collapse = "\n- "), call. = FALSE)
+}
+
 .LABEL_KEYS <- c("sample", "samples", "control", "controls")
 
 .is_colour <- function(x) is.character(x) && length(x) == 1 && grepl("^#[0-9A-Fa-f]{6}$", x)
@@ -75,7 +112,8 @@
 #' Read and validate a contamscope configuration
 #'
 #' Reads the YAML file, fills defaults and stops with a message naming the problem for any invalid setting
-#' (groups, classifications, filter, decontam, SCRuB, figure options, colours).
+#' (groups, classifications, filter, decontam, SCRuB, figure options, colours). A key it does not know, such as a
+#' misspelled setting, also stops it; unknown keys and unknown adapters are all listed in one error.
 #'
 #' @param path Path to `contamscope.yml`.
 #' @return The configuration as a list, with `base_dir` (the file's folder, against which relative paths resolve)
@@ -85,6 +123,7 @@
 cs_config <- function(path) {
   if (!file.exists(path)) stop("cs_config: config file not found: ", path)
   raw <- yaml::read_yaml(path)
+  .check_keys(raw)
   miss <- setdiff(c("project", "sample_sheet", "groups", "classifications"), names(raw))
   if (length(miss)) stop("cs_config: missing required field(s): ", paste(miss, collapse = ", "))
   cfg <- utils::modifyList(.cs_defaults(), raw)
@@ -102,6 +141,8 @@ cs_config <- function(path) {
   if (length(cfg$groups) < 2) stop("cs_config: at least two groups are needed")
   if (!identical(length(cfg$species_unassigned), 1L) || !cfg$species_unassigned %in% c("show", "drop"))
     stop("cs_config: species_unassigned must be 'show' or 'drop'")
+  rq <- cfg$verify$required %||% FALSE
+  if (!is.logical(rq) || length(rq) != 1 || is.na(rq)) stop("cs_config: verify$required must be true or false")
   .check_figure_cfg(cfg)
   ids <- vapply(cfg$classifications, function(x) as.character(x$id %||% ""), "")
   if (any(!nzchar(ids))) stop("cs_config: every classification needs an 'id'")

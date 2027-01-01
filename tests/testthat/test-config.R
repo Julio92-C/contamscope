@@ -126,3 +126,50 @@ test_that("the cs_init template mentions every option users can set", {
     expect_true(any(grepl(k, tpl, fixed = TRUE)), info = k)
   expect_true(any(grepl("min_lib_reads:.*per group", tpl)), info = "min_lib_reads per group")
 })
+
+test_that("unknown keys stop in every section, all listed in one error", {
+  x <- base_cfg()
+  x$fliter <- list(min_reads_taxon = 50)
+  x$columns$patients <- "pt"
+  x$site <- list(proximall = list("Trachea"))
+  x$filter <- list(min_read_taxon = 50, decontam = list(treshold = 0.5))
+  x$verify <- list(pyhton = "python")
+  x$report <- list(titel = "T")
+  x$classifications[[1]]$refrence <- "r"
+  x$classifications[[1]]$decontam <- list(metod = "none")
+  e <- tryCatch(cs_config(write_cfg(x)), error = conditionMessage)
+  for (k in c("fliter", "patients", "proximall", "min_read_taxon", "treshold", "pyhton", "titel", "refrence", "metod"))
+    expect_match(e, paste0("'", k, "'"), fixed = TRUE)
+  expect_match(e, "min_reads_taxon", fixed = TRUE)      # the allowed keys are listed
+  expect_match(e, "classification 'c1'", fixed = TRUE)
+})
+
+test_that("every documented key is accepted", {
+  x <- base_cfg()
+  x$site <- list(proximal = list("Trachea"))
+  x$filter <- list(min_reads_taxon = 5, min_lib_reads = list(A = 100, default = 20), remove_genera = list("Ralstonia"),
+                   remove_species = list("Staphylococcus epidermidis"),
+                   decontam = list(method = "auto", threshold = 0.1, levels = list("genus"), libraries = "groups",
+                                   unit = "library", batch = FALSE, batch_combine = "minimum"))
+  x$verify <- list(python = "python", required = TRUE)
+  x$report <- list(title = "T", authors = list("A. Author"))
+  x$classifications[[1]] <- c(x$classifications[[1]], list(classifier = "k", reference = "r", lineage = "l.tsv",
+    taxonomy = "t", asv_table = "a", decontaminated = TRUE, pattern = "p", sample_regex = "s", profiler = "kraken2"))
+  expect_no_error(cs_config(write_cfg(x)))
+})
+
+test_that("every unknown adapter is listed, together with the unknown keys", {
+  x <- base_cfg()
+  x$classifications <- list(list(id = "c1", platform = "P1", adapter = "nope1", path = "a"),
+                            list(id = "c2", platform = "P1", adapter = "generic_tsv", path = "b"),
+                            list(id = "c3", platform = "P1", adapter = "nope3", path = "c"))
+  x$fliter <- list()
+  e <- tryCatch(cs_config(write_cfg(x)), error = conditionMessage)
+  for (k in c("'nope1' for c1", "'nope3' for c3", "'fliter'", "wf16s")) expect_match(e, k, fixed = TRUE)
+  expect_false(grepl("for c2", e))
+})
+
+test_that("verify$required must be true or false", {
+  x <- base_cfg(); x$verify <- list(required = "sometimes")
+  expect_error(cs_config(write_cfg(x)), "verify\\$required must be true or false")
+})
