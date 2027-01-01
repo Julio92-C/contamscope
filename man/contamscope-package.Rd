@@ -15,6 +15,7 @@ sample groups and checks robustness across classifications, patients and batches
 Useful links:
 \itemize{
   \item \url{https://github.com/Julio92-C/contamscope}
+  \item \url{https://julio92-c.github.io/contamscope/}
   \item Report bugs at \url{https://github.com/Julio92-C/contamscope/issues}
 }
 

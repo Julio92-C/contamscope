@@ -85,7 +85,8 @@ flowchart LR
 - 🛡️ **Robustness before claims.** Each finding is tested in every classification, then per patient and per
   batch, so a signal carried by one patient or one batch is reported as that.
 - ✅ **Independent verification.** A separate Python script recomputes the tables from the raw counts; figures
-  are re-checked against their plotted data; the report draft refuses numbers that are not verified findings.
+  are re-checked against their plotted data; the report draft refuses findings that failed the check and warns about
+  those it did not cover.
 - 📊 **Report figures.** 13 standard figures, 2×2 panels per platform, one colour per taxon across the project.
 - 📝 **Report draft and revision rounds.** A first `.docx` built from a text source in which every number is a
   token, then tracked-change rounds under your name on the version you have edited, never a regenerated file.
@@ -102,32 +103,33 @@ flowchart LR
 install.packages("contamscope",
   repos = c("https://julio92-c.r-universe.dev", BiocManager::repositories()))
 
-# or a fixed released version from GitHub:
+# or a fixed version from GitHub (replace v0.2.4 with the tag you want from the Releases page):
 options(repos = BiocManager::repositories())
-remotes::install_github("Julio92-C/contamscope@v0.2.3")
+remotes::install_github("Julio92-C/contamscope@v0.2.4")
 
 # or from a downloaded release tarball (Releases page) or a clone of the repo:
 install.packages(c("yaml", "jsonlite", "vegan", "ggplot2", "patchwork")); BiocManager::install("decontam")
-install.packages("contamscope_0.2.3.tar.gz", repos = NULL, type = "source")   # or "." from the repo folder
+install.packages("contamscope_0.2.4.tar.gz", repos = NULL, type = "source")   # or "." from the repo folder
 ```
 
 The optional SCRuB step needs `remotes::install_github("Shenhav-and-Korem-labs/SCRuB")`. Changes between versions are in
 [NEWS.md](NEWS.md).
 
 The verification, the report draft and the rounds use Python through [uv](https://docs.astral.sh/uv/)
-(`inst/report`, `inst/verify`); no other setup is needed.
+(`inst/report`, `inst/verify`); no other setup is needed. The verification can also use a Python with pandas
+(`verify: {python: ...}`). If neither is found it is skipped with a warning; `verify: {required: true}` stops the run instead.
 
 ### 🐳 Docker
 
 Everything in one image (R, contamscope, decontam, SCRuB, uv, the report tools):
 
-    docker run --rm -v "$PWD:/work" ghcr.io/julio92-c/contamscope:0.2.3 \
+    docker run --rm -v "$PWD:/work" ghcr.io/julio92-c/contamscope:0.2.4 \
       Rscript -e 'contamscope::cs_run("contamscope.yml")'
 
 Paths in `contamscope.yml` are relative to the folder you mount at `/work`.
 
 The report tools are on the path inside the container, for example
-`docker run --rm -v "$PWD:/work" ghcr.io/julio92-c/contamscope:0.2.3 contamscope-draft <out_dir>/draft_source.md --check`
+`docker run --rm -v "$PWD:/work" ghcr.io/julio92-c/contamscope:0.2.4 contamscope-draft <out_dir>/draft_source.md --check`
 (drop `--check` to write `report_round1.docx`), and `contamscope-round report_round1.docx edits.yml` after your edits.
 
 In PowerShell, mount with `-v ${PWD}:/work` and double the single quotes inside the R expression:
