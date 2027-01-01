@@ -141,7 +141,12 @@
 <h2 id="package-install">📦 Install<a class="anchor" aria-label="anchor" href="#package-install"></a>
 </h2>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># a released version (decontam comes from Bioconductor, so set its repositories first)</span></span>
+<code class="sourceCode R"><span><span class="co"># the current version, ready built from r-universe (decontam comes from Bioconductor, so its repositories are listed too)</span></span>
+<span><span class="co"># if BiocManager is missing: install.packages("BiocManager")</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">"contamscope"</span>,</span>
+<span>  repos <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"https://julio92-c.r-universe.dev"</span>, <span class="fu">BiocManager</span><span class="fu">::</span><span class="fu">repositories</span><span class="op">(</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># or a fixed released version from GitHub:</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/options.html" class="external-link">options</a></span><span class="op">(</span>repos <span class="op">=</span> <span class="fu">BiocManager</span><span class="fu">::</span><span class="fu">repositories</span><span class="op">(</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu">remotes</span><span class="fu">::</span><span class="fu">install_github</span><span class="op">(</span><span class="st">"Julio92-C/contamscope@v0.2.3"</span><span class="op">)</span></span>
 <span></span>
