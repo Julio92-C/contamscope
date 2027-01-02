@@ -4,5 +4,6 @@ bibentry(
   author = person("Julio C.", "Ortega Cambara"),
   year = "2027",
   note = paste("R package version", meta$Version),
+  doi = "10.5281/zenodo.25904986",
   url = "https://github.com/Julio92-C/contamscope"
 )

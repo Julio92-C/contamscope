@@ -13,6 +13,7 @@
   <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey">
   <img alt="License" src="https://img.shields.io/badge/license-MIT-blue">
   <img alt="Status" src="https://img.shields.io/badge/status-alpha-orange">
+  <a href="https://doi.org/10.5281/zenodo.25904986"><img alt="DOI" src="https://img.shields.io/badge/DOI-10.5281%2Fzenodo.25904986-blue"></a>
 </p>
 
 <p align="center">
@@ -234,10 +235,11 @@ sequences in marker-gene and metagenomics data.* **Microbiome**, 6, 226 (deconta
 ## 📖 Citation
 
 Ortega Cambara, J. C. (2027). *contamscope: Exploratory Taxonomy and Contaminant Assessment for Low-Biomass Microbiome
-Data* (R package, version 0.2.6). <https://github.com/Julio92-C/contamscope>
+Data* (R package, version 0.2.6). Zenodo. <https://doi.org/10.5281/zenodo.25904987>
 
-In R, `citation("contamscope")` gives the entry for the version you have installed. Name that version in your methods,
-and cite decontam too, which does the contaminant test.
+That DOI is for version 0.2.6. <https://doi.org/10.5281/zenodo.25904986> stands for all versions and leads to the
+latest. Cite the DOI of the version you ran (listed on Zenodo, from 0.2.6 on). In R, `citation("contamscope")` names the
+version you have installed. Cite decontam too, which does the contaminant test.
 
 ---
 
