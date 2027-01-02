@@ -292,6 +292,8 @@ decontam too, which does the contaminant test.
 
 📍 St Mary’s Rd, London W5 5RF
 
+🆔 ORCID: [0009-0008-5244-1373](https://orcid.org/0009-0008-5244-1373)
+
 ✉️ Email: <32104617@student.uwl.ac.uk>
 
 ------------------------------------------------------------------------
