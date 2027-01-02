@@ -6,7 +6,7 @@ From 16S amplicon or shotgun classifier outputs and their negative
 controls to verified tables, report figures, a first report draft and
 tracked-change revision rounds, with every number checked independently.
 
-![R](https://img.shields.io/badge/R-%E2%89%A5%204.3-276DC3?logo=r&logoColor=white)![Python](https://img.shields.io/badge/Python-%E2%89%A5%203.10-3776AB?logo=python&logoColor=white)![Data](https://img.shields.io/badge/data-16S%20amplicon%20%7C%20shotgun-2E8B57)![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)![License](https://img.shields.io/badge/license-MIT-blue)![Status](https://img.shields.io/badge/status-alpha-orange)
+![R](https://img.shields.io/badge/R-%E2%89%A5%204.3-276DC3?logo=r&logoColor=white)![Python](https://img.shields.io/badge/Python-%E2%89%A5%203.10-3776AB?logo=python&logoColor=white)![Data](https://img.shields.io/badge/data-16S%20amplicon%20%7C%20shotgun-2E8B57)![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)![License](https://img.shields.io/badge/license-MIT-blue)![Status](https://img.shields.io/badge/status-alpha-orange)[![DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.25904986-blue)](https://doi.org/10.5281/zenodo.25904986)
 
 [Website](https://julio92-c.github.io/contamscope/) · [How-to
 guides](https://julio92-c.github.io/contamscope/articles/) · [Function
@@ -272,11 +272,13 @@ al.* **vegan: Community Ecology Package** (R package).
 
 Ortega Cambara, J. C. (2027). *contamscope: Exploratory Taxonomy and
 Contaminant Assessment for Low-Biomass Microbiome Data* (R package,
-version 0.2.6). <https://github.com/Julio92-C/contamscope>
+version 0.2.6). Zenodo. <https://doi.org/10.5281/zenodo.25904987>
 
-In R, `citation("contamscope")` gives the entry for the version you have
-installed. Name that version in your methods, and cite decontam too,
-which does the contaminant test.
+That DOI is for version 0.2.6. <https://doi.org/10.5281/zenodo.25904986>
+stands for all versions and leads to the latest. Cite the DOI of the
+version you ran (listed on Zenodo, from 0.2.6 on). In R,
+`citation("contamscope")` names the version you have installed. Cite
+decontam too, which does the contaminant test.
 
 ------------------------------------------------------------------------
 
