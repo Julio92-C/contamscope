@@ -6,9 +6,9 @@
 #' negative control in an output, a `precomputed` decontam method without a decontaminated table, `batch: true`
 #' decontam or SCRuB settings that cannot run (no batch column, libraries without a batch, a batch with fewer than
 #' two libraries), a comparison whose `subset_group` is not one of the groups, and SCRuB enabled without the SCRuB package or on a precomputed table. Conditions that do not stop
-#' the analysis are reported as warnings instead: a group missing from one output, a batch without a negative
-#' control, and an optional column (`patient`, `batch`, `dna_conc`) that is entirely missing, so that check is
-#' skipped.
+#' the analysis are reported as warnings instead: a group missing from one output, a negative control without reads
+#' (it counts in the control prevalence, not in the control mean shares), a batch without a negative control, and an
+#' optional column (`patient`, `batch`, `dna_conc`) that is entirely missing, so that check is skipped.
 #'
 #' @param project A `cs_project` from [cs_read()].
 #' @return `project`, invisibly, with the warnings also appended to `project$notes`. The function stops, with
@@ -39,6 +39,11 @@ cs_check <- function(project) {
     }
     m <- s[match(colnames(tab$counts), s$sample_code), ]
     if (!any(m$is_control)) errs <- c(errs, sprintf("%s: none of the negative controls is in this output", id))
+    ctl <- colnames(tab$counts)[m$is_control %in% TRUE]
+    gr <- colSums(cs_rank(cs_rows(tab, tab$lineage$domain %in% c("Bacteria", "Archaea")), "genus", ctl))
+    if (any(gr == 0))
+      warns <- c(warns, sprintf("%s: %d of %d negative controls without reads assigned to a genus (%s): counted in the control prevalence, left out of the control mean shares",
+                                id, sum(gr == 0), length(ctl), paste(ctl[gr == 0], collapse = ", ")))
     for (g in cfg$groups) if (!any(m$group %in% g)) warns <- c(warns, sprintf("%s: group '%s' has no library in this output", id, g))
     if (.decontam_cfg(cfg, id)$method == "precomputed" && is.null(attr(tab, "decontaminated")))
       errs <- c(errs, sprintf("%s: decontam method 'precomputed' needs a decontaminated table (adapter option decontaminated: true)", id))
