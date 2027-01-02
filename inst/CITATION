@@ -1,0 +1,8 @@
+bibentry(
+  bibtype = "Manual",
+  title = "contamscope: Exploratory Taxonomy and Contaminant Assessment for Low-Biomass Microbiome Data",
+  author = person("Julio C.", "Ortega Cambara"),
+  year = "2027",
+  note = paste("R package version", meta$Version),
+  url = "https://github.com/Julio92-C/contamscope"
+)

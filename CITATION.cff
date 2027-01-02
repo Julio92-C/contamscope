@@ -1,0 +1,26 @@
+cff-version: 1.2.0
+message: If you use contamscope, please cite it using this metadata.
+type: software
+title: "contamscope: Exploratory Taxonomy and Contaminant Assessment for Low-Biomass Microbiome Data"
+version: 0.2.6
+date-released: "2027-01-02"
+authors:
+  - family-names: Ortega Cambara
+    given-names: Julio C.
+license: MIT
+repository-code: https://github.com/Julio92-C/contamscope
+url: https://julio92-c.github.io/contamscope/
+abstract: >-
+  An R package for the exploratory taxonomy and contaminant assessment of low-biomass microbiome data (16S amplicon
+  or shotgun) with negative controls. It reads taxonomic profiles from several pipelines into one format, applies one
+  filter, assesses the negative controls with decontam, summarises composition along sample groups, and checks
+  robustness across classifications, patients and batches. The main tables are recomputed independently in Python.
+keywords:
+  - microbiome
+  - low biomass
+  - contamination
+  - negative controls
+  - decontam
+  - 16S rRNA
+  - shotgun metagenomics
+  - R package
