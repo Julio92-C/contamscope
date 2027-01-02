@@ -21,11 +21,11 @@ Useful links:
 
 }
 \author{
-\strong{Maintainer}: Julio C. Ortega Cambara \email{juliocesar921016@gmail.com}
+\strong{Maintainer}: Julio C. Ortega Cambara \email{juliocesar921016@gmail.com} (\href{https://orcid.org/0009-0008-5244-1373}{ORCID})
 
 Authors:
 \itemize{
-  \item Julio C. Ortega Cambara \email{juliocesar921016@gmail.com}
+  \item Julio C. Ortega Cambara \email{juliocesar921016@gmail.com} (\href{https://orcid.org/0009-0008-5244-1373}{ORCID})
 }
 
 }

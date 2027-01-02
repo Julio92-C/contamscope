@@ -7,6 +7,8 @@ date-released: "2027-01-02"
 authors:
   - family-names: Ortega Cambara
     given-names: Julio C.
+    affiliation: School of Biomedical Sciences, University of West London
+    orcid: https://orcid.org/0009-0008-5244-1373
 identifiers:
   - type: doi
     value: 10.5281/zenodo.25904986
