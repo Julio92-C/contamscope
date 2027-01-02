@@ -28,4 +28,5 @@ cs_verify(project, dir)
 
 `project` with `project$verify` (one row per check); warns if any check
 fails. When the verification does not run, it warns and returns
-`project` unchanged.
+`project` unchanged, or stops if the configuration has
+`verify: {required: true}` (the tables are already written).

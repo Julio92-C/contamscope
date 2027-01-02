@@ -2,7 +2,9 @@
 
 Reads the YAML file, fills defaults and stops with a message naming the
 problem for any invalid setting (groups, classifications, filter,
-decontam, SCRuB, figure options, colours).
+decontam, SCRuB, figure options, colours). A key it does not know, such
+as a misspelled setting, also stops it; unknown keys and unknown
+adapters are all listed in one error.
 
 ## Usage
 

@@ -1,5 +1,30 @@
 # Changelog
 
+## contamscope 0.2.4
+
+- `cs_config` stops on settings it does not know and lists all of them.
+  Before, a misspelled setting such as `min_read_taxon` was ignored and
+  the default used. A configuration with a stray key now needs that key
+  removed ([\#18](https://github.com/Julio92-C/contamscope/issues/18)).
+- Unknown adapters are also reported by `cs_config`, all at once, before
+  any output is read
+  ([\#15](https://github.com/Julio92-C/contamscope/issues/15)).
+- New option `verify: {required: true}`: `cs_verify` stops when the
+  verification cannot run. The default still warns, and the warning now
+  starts with “VERIFICATION SKIPPED”
+  ([\#13](https://github.com/Julio92-C/contamscope/issues/13)).
+- After a verification that did not run, the report draft warns that its
+  numbers are unchecked. Before, the flag was written as
+  [`{}`](https://rdrr.io/r/base/Paren.html) in `findings.json` and the
+  draft gave no warning.
+- Figures 03 and 08 draw the marked genera in bold italic: those flagged
+  by decontam in 03, those enriched over the controls in 08. Before,
+  they looked like the others. The values do not change; redraw existing
+  figures to show the marking
+  ([\#16](https://github.com/Julio92-C/contamscope/issues/16)).
+- The README says how to choose a version, and what the report draft
+  refuses ([\#14](https://github.com/Julio92-C/contamscope/issues/14)).
+
 ## contamscope 0.2.3
 
 - When the Python program for the verification is missing, `cs_verify`

@@ -18,7 +18,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">contamscope</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.3</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.4</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -54,6 +54,16 @@
       <small>Source: <a href="https://github.com/Julio92-C/contamscope/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.2.4" id="contamscope-024">contamscope 0.2.4<a class="anchor" aria-label="anchor" href="#contamscope-024"></a></h2>
+<ul><li>
+<code>cs_config</code> stops on settings it does not know and lists all of them. Before, a misspelled setting such as <code>min_read_taxon</code> was ignored and the default used. A configuration with a stray key now needs that key removed (<a href="https://github.com/Julio92-C/contamscope/issues/18" class="external-link">#18</a>).</li>
+<li>Unknown adapters are also reported by <code>cs_config</code>, all at once, before any output is read (<a href="https://github.com/Julio92-C/contamscope/issues/15" class="external-link">#15</a>).</li>
+<li>New option <code>verify: {required: true}</code>: <code>cs_verify</code> stops when the verification cannot run. The default still warns, and the warning now starts with “VERIFICATION SKIPPED” (<a href="https://github.com/Julio92-C/contamscope/issues/13" class="external-link">#13</a>).</li>
+<li>After a verification that did not run, the report draft warns that its numbers are unchecked. Before, the flag was written as <code><a href="https://rdrr.io/r/base/Paren.html" class="external-link">{}</a></code> in <code>findings.json</code> and the draft gave no warning.</li>
+<li>Figures 03 and 08 draw the marked genera in bold italic: those flagged by decontam in 03, those enriched over the controls in 08. Before, they looked like the others. The values do not change; redraw existing figures to show the marking (<a href="https://github.com/Julio92-C/contamscope/issues/16" class="external-link">#16</a>).</li>
+<li>The README says how to choose a version, and what the report draft refuses (<a href="https://github.com/Julio92-C/contamscope/issues/14" class="external-link">#14</a>).</li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.2.3" id="contamscope-023">contamscope 0.2.3<a class="anchor" aria-label="anchor" href="#contamscope-023"></a></h2>
 <ul><li>When the Python program for the verification is missing, <code>cs_verify</code> says that it was not found on every platform. Before, only Windows did.</li>

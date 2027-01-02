@@ -134,7 +134,7 @@ verification, with 99 permutations so it is quick:
 
 p <- cs_run(toy_cfg, out_dir = tempdir(), verify = FALSE, permutations = 99)
 basename(p$out_dir)
-#> [1] "2027-01-01_toy"
+#> [1] "2027-01-02_toy"
 head(list.files(p$out_dir), 8)
 #> [1] "agreement.csv"        "beneath.csv"          "comparison_genus.csv"
 #> [4] "comparison_sets.csv"  "core.csv"             "cross_platform.csv"  

@@ -33,7 +33,7 @@
 
     <a class="navbar-brand me-2" href="index.html">contamscope</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.3</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.4</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -130,7 +130,7 @@
 <li>🧪 <strong>Controls read correctly.</strong> decontam prevalence, or combined with DNA concentration when it is given; a genus that merely dominates the controls is not called a contaminant.</li>
 <li>🧮 <strong>Read accounting.</strong> Every read removed is attributed to a filter step (unclassified, host, other non-bacterial, read minimum, removed genera, decontam, libraries below depth); the steps add up to 100%.</li>
 <li>🛡️ <strong>Robustness before claims.</strong> Each finding is tested in every classification, then per patient and per batch, so a signal carried by one patient or one batch is reported as that.</li>
-<li>✅ <strong>Independent verification.</strong> A separate Python script recomputes the tables from the raw counts; figures are re-checked against their plotted data; the report draft refuses numbers that are not verified findings.</li>
+<li>✅ <strong>Independent verification.</strong> A separate Python script recomputes the tables from the raw counts; figures are re-checked against their plotted data; the report draft refuses findings that failed the check and warns about those it did not cover.</li>
 <li>📊 <strong>Report figures.</strong> 13 standard figures, 2×2 panels per platform, one colour per taxon across the project.</li>
 <li>📝 <strong>Report draft and revision rounds.</strong> A first <code>.docx</code> built from a text source in which every number is a token, then tracked-change rounds under your name on the version you have edited, never a regenerated file.</li>
 <li>🤖 <strong>Claude skill.</strong> <code>skill/SKILL.md</code> tells Claude how to run the package, when to stop and ask, and how to state findings with their patient and batch checks.</li>
@@ -146,23 +146,23 @@
 <span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">"contamscope"</span>,</span>
 <span>  repos <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"https://julio92-c.r-universe.dev"</span>, <span class="fu">BiocManager</span><span class="fu">::</span><span class="fu">repositories</span><span class="op">(</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
 <span></span>
-<span><span class="co"># or a fixed released version from GitHub:</span></span>
+<span><span class="co"># or a fixed version from GitHub (replace v0.2.4 with the tag you want from the Releases page):</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/options.html" class="external-link">options</a></span><span class="op">(</span>repos <span class="op">=</span> <span class="fu">BiocManager</span><span class="fu">::</span><span class="fu">repositories</span><span class="op">(</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="fu">remotes</span><span class="fu">::</span><span class="fu">install_github</span><span class="op">(</span><span class="st">"Julio92-C/contamscope@v0.2.3"</span><span class="op">)</span></span>
+<span><span class="fu">remotes</span><span class="fu">::</span><span class="fu">install_github</span><span class="op">(</span><span class="st">"Julio92-C/contamscope@v0.2.4"</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># or from a downloaded release tarball (Releases page) or a clone of the repo:</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"yaml"</span>, <span class="st">"jsonlite"</span>, <span class="st">"vegan"</span>, <span class="st">"ggplot2"</span>, <span class="st">"patchwork"</span><span class="op">)</span><span class="op">)</span>; <span class="fu">BiocManager</span><span class="fu">::</span><span class="fu">install</span><span class="op">(</span><span class="st">"decontam"</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">"contamscope_0.2.3.tar.gz"</span>, repos <span class="op">=</span> <span class="cn">NULL</span>, type <span class="op">=</span> <span class="st">"source"</span><span class="op">)</span>   <span class="co"># or "." from the repo folder</span></span></code></pre></div>
+<span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">"contamscope_0.2.4.tar.gz"</span>, repos <span class="op">=</span> <span class="cn">NULL</span>, type <span class="op">=</span> <span class="st">"source"</span><span class="op">)</span>   <span class="co"># or "." from the repo folder</span></span></code></pre></div>
 <p>The optional SCRuB step needs <code>remotes::install_github("Shenhav-and-Korem-labs/SCRuB")</code>. Changes between versions are in <a href="NEWS.html">NEWS.md</a>.</p>
-<p>The verification, the report draft and the rounds use Python through <a href="https://docs.astral.sh/uv/" class="external-link">uv</a> (<code>inst/report</code>, <code>inst/verify</code>); no other setup is needed.</p>
+<p>The verification, the report draft and the rounds use Python through <a href="https://docs.astral.sh/uv/" class="external-link">uv</a> (<code>inst/report</code>, <code>inst/verify</code>); no other setup is needed. The verification can also use a Python with pandas (<code>verify: {python: ...}</code>). If neither is found it is skipped with a warning; <code>verify: {required: true}</code> stops the run instead.</p>
 <div class="section level3">
 <h3 id="whale-docker">🐳 Docker<a class="anchor" aria-label="anchor" href="#whale-docker"></a>
 </h3>
 <p>Everything in one image (R, contamscope, decontam, SCRuB, uv, the report tools):</p>
-<div class="sourceCode" id="cb3"><pre class="sourceCode R"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" tabindex="-1"></a>docker run <span class="sc">--</span>rm <span class="sc">-</span>v <span class="st">"$PWD:/work"</span> ghcr.io<span class="sc">/</span>julio92<span class="sc">-</span>c<span class="sc">/</span>contamscope<span class="sc">:</span><span class="dv">0</span>.<span class="fl">2.3</span> \</span>
+<div class="sourceCode" id="cb3"><pre class="sourceCode R"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" tabindex="-1"></a>docker run <span class="sc">--</span>rm <span class="sc">-</span>v <span class="st">"$PWD:/work"</span> ghcr.io<span class="sc">/</span>julio92<span class="sc">-</span>c<span class="sc">/</span>contamscope<span class="sc">:</span><span class="dv">0</span>.<span class="fl">2.4</span> \</span>
 <span id="cb3-2"><a href="#cb3-2" tabindex="-1"></a>  Rscript <span class="sc">-</span>e <span class="st">'contamscope::cs_run("contamscope.yml")'</span></span></code></pre></div>
 <p>Paths in <code>contamscope.yml</code> are relative to the folder you mount at <code>/work</code>.</p>
-<p>The report tools are on the path inside the container, for example <code>docker run --rm -v "$PWD:/work" ghcr.io/julio92-c/contamscope:0.2.3 contamscope-draft &lt;out_dir&gt;/draft_source.md --check</code> (drop <code>--check</code> to write <code>report_round1.docx</code>), and <code>contamscope-round report_round1.docx edits.yml</code> after your edits.</p>
+<p>The report tools are on the path inside the container, for example <code>docker run --rm -v "$PWD:/work" ghcr.io/julio92-c/contamscope:0.2.4 contamscope-draft &lt;out_dir&gt;/draft_source.md --check</code> (drop <code>--check</code> to write <code>report_round1.docx</code>), and <code>contamscope-round report_round1.docx edits.yml</code> after your edits.</p>
 <p>In PowerShell, mount with <code>-v ${PWD}:/work</code> and double the single quotes inside the R expression: <code>Rscript -e 'contamscope::cs_run(''contamscope.yml'')'</code>.</p>
 <hr>
 </div>
