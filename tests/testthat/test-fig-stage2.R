@@ -13,7 +13,7 @@ test_that("08 equals the engine's beneath-the-dominant table; enriched genera ar
   d$enriched[which(d$pct > 0)[1]] <- TRUE
   bl <- ggplot2::ggplot_build(.spec_08()$plot(d, ctx_for(p, d)))
   yl <- vapply(bl$layout$panel_scales_y[[1]]$get_labels(), function(x) paste(deparse(x), collapse = ""), "")
-  expect_true(any(grepl("^bold\\(italic", yl)))
+  expect_true(any(grepl("^bolditalic\\(", yl)))
 })
 
 test_that("09 counts equal the engine's group intersections", {

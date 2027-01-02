@@ -108,3 +108,17 @@ test_that("the default verifier command ignores a pyproject.toml in the working 
   expect_true("PANDAS OK" %in% log, info = paste(log, collapse = "\n"))
   expect_setequal(list.files(proj, all.files = TRUE, no.. = TRUE), c("ok.py", "pyproject.toml"))
 })
+
+test_that("verify$required stops when the verification cannot run, after clearing the flags", {
+  p <- suppressMessages(suppressWarnings(cs_run(toy_config(), out_dir = tempfile("csreq"), verify = FALSE, permutations = 99)))
+  fpath <- file.path(p$out_dir, "findings.json")
+  fj <- jsonlite::read_json(fpath); fj[[1]]$verified <- TRUE
+  jsonlite::write_json(fj, fpath, auto_unbox = TRUE, pretty = TRUE, digits = NA, na = "null")
+  p$config$verify <- list(python = "nonexistent_py_xyz", required = TRUE)
+  expect_error(cs_verify(p, p$out_dir), "VERIFICATION SKIPPED.*not found")
+  expect_null(jsonlite::read_json(fpath)[[1]]$verified)
+  expect_false(any(grepl('"verified": {}', readLines(fpath), fixed = TRUE)))   # null, which the draft reads as unchecked
+  expect_true(any(grepl("^verification: did not run", readLines(file.path(p$out_dir, "run_log.txt")))))
+  p$config$verify$required <- FALSE
+  expect_warning(cs_verify(p, p$out_dir), "VERIFICATION SKIPPED.*not found")
+})

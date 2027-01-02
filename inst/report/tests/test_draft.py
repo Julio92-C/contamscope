@@ -189,3 +189,13 @@ def test_missing_image_and_existing_log(tmp_path):
     with pytest.raises(DraftError):
         build(src)
     assert not (tmp_path / "report_round1.docx").exists()
+
+
+@pytest.mark.parametrize("flag", [None, {}])
+def test_findings_of_a_run_without_verification_are_reported_as_unchecked(tmp_path, flag):
+    src = make(tmp_path, body="# A\nThere are {{c1|Normal|libraries}} libraries.\n")
+    fs = [dict(f, verified=flag) for f in FINDINGS]      # {}: written by contamscope before 0.2.4
+    (tmp_path / "findings.json").write_text(json.dumps(fs), encoding="utf-8")
+    draft, _ = build(src, check_only=True)
+    assert any("c1|Normal|libraries" in w and "not covered" in w for w in draft.warnings)
+    assert draft.used["c1|Normal|libraries"][1] is None

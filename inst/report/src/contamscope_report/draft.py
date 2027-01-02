@@ -170,9 +170,11 @@ def _resolve(draft, inner, where):
         draft.errors.append(f"{where}: format '{spec}' does not apply to the value of '{fid}' ({value!r})")
         return None
     setting = f.get("source") == "config"
-    if f.get("verified") is None and not setting and fid not in draft.used:
+    # contamscope before 0.2.4 wrote {} for findings of a run whose verification did not run
+    verified = None if f.get("verified") == {} else f.get("verified")
+    if verified is None and not setting and fid not in draft.used:
         draft.notes.setdefault((where, "unchecked"), []).append(fid)
-    draft.used[fid] = (text, "setting" if setting else f.get("verified"))
+    draft.used[fid] = (text, "setting" if setting else verified)
     return text, isinstance(value, str) and f.get("unit") in ITALIC_UNITS
 
 

@@ -30,7 +30,7 @@ test_that("labels, italic labels and taxon colours", {
   e <- .italic(c("Streptococcus", "Other", "Ralstonia"), bold = "Ralstonia")
   expect_true(is.expression(e))
   expect_equal(vapply(e, function(x) paste(deparse(x), collapse = ""), ""),
-               c("italic(\"Streptococcus\")", "\"Other\"", "bold(italic(\"Ralstonia\"))"))
+               c("italic(\"Streptococcus\")", "\"Other\"", "bolditalic(\"Ralstonia\")"))
   pal <- data.frame(taxon = c("B", "A"), rank = "genus", order = 1:2, colour = c("#000001", "#000002"), source = "auto")
   expect_equal(.taxon_colours(c("A", "Other", "Z", "B"), pal),
                c(B = "#000001", A = "#000002", Z = .CS_COLOURS[1], Other = .CS_OTHER))   # Z borrows a free colour
@@ -100,4 +100,17 @@ test_that("positions 21-40 take the second fixed colour set, then one grey", {
   expect_false(any(a$colour[1:40] == .CS_GREY_REST))
   expect_true(all(a$colour[41:45] == .CS_GREY_REST))
   expect_length(.CS_COLOURS_2, 20)
+})
+
+test_that("a bold taxon label is drawn differently from a plain italic one", {
+  skip_if_not(capabilities("png"))
+  drawn <- function(e) {
+    f <- withr::local_tempfile(fileext = ".png")
+    grDevices::png(f, 400, 100, res = 150)
+    grid::grid.newpage(); grid::grid.text(e)
+    grDevices::dev.off()
+    unname(tools::md5sum(f))
+  }
+  expect_equal(drawn(.italic("Ralstonia")), drawn(.italic("Ralstonia")))
+  expect_false(drawn(.italic("Ralstonia", bold = "Ralstonia")) == drawn(.italic("Ralstonia")))
 })

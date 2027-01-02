@@ -53,7 +53,8 @@ cs_run <- function(config, out_dir = NULL, verify = TRUE, permutations = 999) {
 #' @param project A `cs_project` whose outputs were written by [cs_write()].
 #' @param dir The output folder.
 #' @return `project` with `project$verify` (one row per check); warns if any check fails. When the verification
-#'   does not run, it warns and returns `project` unchanged.
+#'   does not run, it warns and returns `project` unchanged, or stops if the configuration has
+#'   `verify: {required: true}` (the tables are already written).
 #' @export
 cs_verify <- function(project, dir) {
   parts <- .verify_cmd(project$config)
@@ -67,11 +68,13 @@ cs_verify <- function(project, dir) {
     fpath <- file.path(dir, "findings.json")
     fj <- jsonlite::read_json(fpath)
     for (i in seq_along(fj)) fj[[i]]["verified"] <- list(NULL)
-    jsonlite::write_json(fj, fpath, auto_unbox = TRUE, pretty = TRUE, digits = NA, na = "null")
+    jsonlite::write_json(fj, fpath, auto_unbox = TRUE, pretty = TRUE, digits = NA, na = "null", null = "null")
     last <- utils::tail(log[nzchar(log)], 1)
     run_log("verification: did not run (see verify_log.txt)")
-    warning("cs_verify: the verification did not run (see verify_log.txt)",
-            if (length(last)) paste0(": ", last), call. = FALSE)
+    msg <- paste0("cs_verify: VERIFICATION SKIPPED - the verification did not run, so no finding is verified (see ",
+                  "verify_log.txt)", if (length(last)) paste0(": ", last))
+    if (isTRUE(project$config$verify$required)) stop(msg, call. = FALSE)
+    warning(msg, call. = FALSE)
     return(project)
   }
   v <- utils::read.csv(res, stringsAsFactors = FALSE)
@@ -82,7 +85,7 @@ cs_verify <- function(project, dir) {
     k <- match(fj[[i]]$id, v$id)
     fj[[i]]$verified <- if (is.na(k)) NA else v$pass[k]
   }
-  jsonlite::write_json(fj, fpath, auto_unbox = TRUE, pretty = TRUE, digits = NA, na = "null")
+  jsonlite::write_json(fj, fpath, auto_unbox = TRUE, pretty = TRUE, digits = NA, na = "null", null = "null")
   message(sprintf("cs_verify: %d of %d checks passed", sum(v$pass), nrow(v)))
   run_log(paste0(sprintf("verification: %d of %d checks passed", sum(v$pass), nrow(v)),
                  if (any(!v$pass)) paste0("; failed: ", paste(v$id[!v$pass], collapse = "; "))))
