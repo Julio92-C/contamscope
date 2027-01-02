@@ -18,7 +18,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">contamscope</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.5</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.6</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -51,9 +51,13 @@
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>Changelog</h1>
-      <small>Source: <a href="https://github.com/Julio92-C/contamscope/blob/v0.2.5/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
+      <small>Source: <a href="https://github.com/Julio92-C/contamscope/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.2.6" id="contamscope-026">contamscope 0.2.6<a class="anchor" aria-label="anchor" href="#contamscope-026"></a></h2>
+<ul><li>Citation metadata: <code>citation("contamscope")</code> and <code>CITATION.cff</code>, which GitHub and Zenodo read. The analysis does not change.</li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.2.5" id="contamscope-025">contamscope 0.2.5<a class="anchor" aria-label="anchor" href="#contamscope-025"></a></h2>
 <ul><li>Negative controls without reads no longer lower the control mean shares (<a href="https://github.com/Julio92-C/contamscope/issues/17" class="external-link">#17</a>). A control without reads assigned to a genus has no composition, so it is left out of <code>control_mean_pct</code>, <code>ratio</code> and <code>class</code> (<code>decontam_classes.csv</code>), of <code>control_mean</code> and <code>sample_enriched</code> (<code>beneath.csv</code>) and of the control share in figure 03. It still counts in the control prevalence. <strong>Results change for a run with such a control:</strong> with <code>n</code> controls of which one is empty, each control mean was too low by a factor of <code>(n - 1) / n</code>, so genera near a boundary can move from <code>sample-enriched</code> to <code>shared</code> or from <code>shared</code> to <code>control-dominant</code>. The decontam p-values and removals do not change, and runs without an empty control give the same numbers as before.</li>

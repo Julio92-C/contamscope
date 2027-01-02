@@ -1,5 +1,10 @@
 # Changelog
 
+## contamscope 0.2.6
+
+- Citation metadata: `citation("contamscope")` and `CITATION.cff`, which
+  GitHub and Zenodo read. The analysis does not change.
+
 ## contamscope 0.2.5
 
 - Negative controls without reads no longer lower the control mean
