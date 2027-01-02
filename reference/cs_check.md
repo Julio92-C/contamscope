@@ -11,9 +11,11 @@ cannot run (no batch column, libraries without a batch, a batch with
 fewer than two libraries), a comparison whose `subset_group` is not one
 of the groups, and SCRuB enabled without the SCRuB package or on a
 precomputed table. Conditions that do not stop the analysis are reported
-as warnings instead: a group missing from one output, a batch without a
-negative control, and an optional column (`patient`, `batch`,
-`dna_conc`) that is entirely missing, so that check is skipped.
+as warnings instead: a group missing from one output, a negative control
+without reads (it counts in the control prevalence, not in the control
+mean shares), a batch without a negative control, and an optional column
+(`patient`, `batch`, `dna_conc`) that is entirely missing, so that check
+is skipped.
 
 ## Usage
 

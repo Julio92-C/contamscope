@@ -83,6 +83,13 @@ the ratio and the `enrichment_fold` setting (default 5):
   than that fold.
 - `control-dominant`: less abundant in samples than in controls.
 
+A control without reads has no composition, so `control_mean_pct` is the
+mean over the controls that have reads assigned to a genus. An empty
+control still counts in the control prevalence of figure 03, and
+[`cs_check()`](https://julio92-c.github.io/contamscope/reference/cs_check.md)
+names it in a warning that is kept in `run_log.txt`. decontam leaves
+empty libraries out by itself, so its p-values do not depend on them.
+
 `rho_dna_conc` is the Spearman correlation of the genus’s relative
 abundance with the library’s DNA concentration. A contaminant tends to
 rise as the input DNA falls, so a strongly negative value supports a

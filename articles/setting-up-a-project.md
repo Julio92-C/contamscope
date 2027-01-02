@@ -183,9 +183,9 @@ missing from the sheet, a classification with no bacterial taxa, a
 `precomputed` decontam method without a decontaminated table,
 `batch: true` without a batch column, and SCRuB enabled without the
 SCRuB package. Conditions that do not stop the analysis, such as a group
-missing from one output, a batch without a negative control or an
-optional column that is absent, are warnings instead, also kept in
-`project$notes`.
+missing from one output, a negative control without reads, a batch
+without a negative control or an optional column that is absent, are
+warnings instead, also kept in `project$notes`.
 
 ``` r
 

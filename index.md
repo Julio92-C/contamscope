@@ -110,13 +110,13 @@ flowchart LR
 install.packages("contamscope",
   repos = c("https://julio92-c.r-universe.dev", BiocManager::repositories()))
 
-# or a fixed version from GitHub (replace v0.2.4 with the tag you want from the Releases page):
+# or a fixed version from GitHub (replace v0.2.5 with the tag you want from the Releases page):
 options(repos = BiocManager::repositories())
-remotes::install_github("Julio92-C/contamscope@v0.2.4")
+remotes::install_github("Julio92-C/contamscope@v0.2.5")
 
 # or from a downloaded release tarball (Releases page) or a clone of the repo:
 install.packages(c("yaml", "jsonlite", "vegan", "ggplot2", "patchwork")); BiocManager::install("decontam")
-install.packages("contamscope_0.2.4.tar.gz", repos = NULL, type = "source")   # or "." from the repo folder
+install.packages("contamscope_0.2.5.tar.gz", repos = NULL, type = "source")   # or "." from the repo folder
 ```
 
 The optional SCRuB step needs
@@ -136,7 +136,7 @@ Everything in one image (R, contamscope, decontam, SCRuB, uv, the report
 tools):
 
 ``` R
-docker run --rm -v "$PWD:/work" ghcr.io/julio92-c/contamscope:0.2.4 \
+docker run --rm -v "$PWD:/work" ghcr.io/julio92-c/contamscope:0.2.5 \
   Rscript -e 'contamscope::cs_run("contamscope.yml")'
 ```
 
@@ -144,7 +144,7 @@ Paths in `contamscope.yml` are relative to the folder you mount at
 `/work`.
 
 The report tools are on the path inside the container, for example
-`docker run --rm -v "$PWD:/work" ghcr.io/julio92-c/contamscope:0.2.4 contamscope-draft <out_dir>/draft_source.md --check`
+`docker run --rm -v "$PWD:/work" ghcr.io/julio92-c/contamscope:0.2.5 contamscope-draft <out_dir>/draft_source.md --check`
 (drop `--check` to write `report_round1.docx`), and
 `contamscope-round report_round1.docx edits.yml` after your edits.
 

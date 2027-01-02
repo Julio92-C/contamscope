@@ -1,5 +1,22 @@
 # Changelog
 
+## contamscope 0.2.5
+
+- Negative controls without reads no longer lower the control mean
+  shares ([\#17](https://github.com/Julio92-C/contamscope/issues/17)). A
+  control without reads assigned to a genus has no composition, so it is
+  left out of `control_mean_pct`, `ratio` and `class`
+  (`decontam_classes.csv`), of `control_mean` and `sample_enriched`
+  (`beneath.csv`) and of the control share in figure 03. It still counts
+  in the control prevalence. **Results change for a run with such a
+  control:** with `n` controls of which one is empty, each control mean
+  was too low by a factor of `(n - 1) / n`, so genera near a boundary
+  can move from `sample-enriched` to `shared` or from `shared` to
+  `control-dominant`. The decontam p-values and removals do not change,
+  and runs without an empty control give the same numbers as before.
+- `cs_check` names the controls without reads in a warning, which is
+  also kept in `run_log.txt`.
+
 ## contamscope 0.2.4
 
 - `cs_config` stops on settings it does not know and lists all of them.

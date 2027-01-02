@@ -4,7 +4,9 @@ Scores exactly what the filter scored (its input table, libraries and
 levels). Classifies each genus by its mean abundance in samples versus
 controls as `"sample-enriched"`, `"shared"` or `"control-dominant"`, and
 tabulates how many taxa, and what share of sample reads, each decontam
-threshold would flag, for each method and unit.
+threshold would flag, for each method and unit. The control mean is over
+the controls that have reads assigned to a genus: an empty control has
+no composition.
 
 ## Usage
 

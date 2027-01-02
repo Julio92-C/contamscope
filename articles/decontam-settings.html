@@ -31,7 +31,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">contamscope</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.4</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.5</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -77,7 +77,7 @@
       <h1>Choosing decontam settings</h1>
             
       
-      <small class="dont-index">Source: <a href="https://github.com/Julio92-C/contamscope/blob/v0.2.4/vignettes/articles/decontam-settings.Rmd" class="external-link"><code>vignettes/articles/decontam-settings.Rmd</code></a></small>
+      <small class="dont-index">Source: <a href="https://github.com/Julio92-C/contamscope/blob/main/vignettes/articles/decontam-settings.Rmd" class="external-link"><code>vignettes/articles/decontam-settings.Rmd</code></a></small>
       <div class="d-none name"><code>decontam-settings.Rmd</code></div>
     </div>
 
@@ -222,6 +222,12 @@ but by less than that fold.</li>
 <code>control-dominant</code>: less abundant in samples than in
 controls.</li>
 </ul>
+<p>A control without reads has no composition, so
+<code>control_mean_pct</code> is the mean over the controls that have
+reads assigned to a genus. An empty control still counts in the control
+prevalence of figure 03, and <code><a href="../reference/cs_check.html">cs_check()</a></code> names it in a
+warning that is kept in <code>run_log.txt</code>. decontam leaves empty
+libraries out by itself, so its p-values do not depend on them.</p>
 <p><code>rho_dna_conc</code> is the Spearman correlation of the genus’s
 relative abundance with the library’s DNA concentration. A contaminant
 tends to rise as the input DNA falls, so a strongly negative value
