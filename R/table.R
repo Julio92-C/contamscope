@@ -96,3 +96,11 @@ cs_rank <- function(tab, rank = "genus", libs = colnames(tab$counts)) {
 #'   divided by one, so an empty column stays zero.
 #' @export
 cs_rel <- function(m) sweep(m, 2, pmax(colSums(m), 1), "/")
+
+# Mean share of each taxon over the negative controls (counts, taxa x controls). A control without reads has no
+# composition, so it is left out of the mean; it still counts in the control prevalence. All zero when none has reads.
+.control_mean <- function(m) {
+  has <- colSums(m) > 0
+  if (!any(has)) return(stats::setNames(numeric(nrow(m)), rownames(m)))
+  rowMeans(cs_rel(m[, has, drop = FALSE]))
+}

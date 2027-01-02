@@ -14,7 +14,7 @@
     g <- rownames(gm)[rowSums(gm[, ctrl, drop = FALSE] > 0) > 0]
     if (!length(g)) return(data.frame())
     pc <- rowMeans(gm[g, ctrl, drop = FALSE] > 0); ps <- rowMeans(gm[g, smp, drop = FALSE] > 0)
-    sc <- rowMeans(rel[g, ctrl, drop = FALSE]); ss <- rowMeans(rel[g, smp, drop = FALSE])
+    sc <- .control_mean(gm[, ctrl, drop = FALSE])[g]; ss <- rowMeans(rel[g, smp, drop = FALSE])
     g <- utils::head(g[order(-pc, -sc, g)], 25)
     fl <- fo$flags
     flagged <- if (is.null(fl)) character(0) else as.character(fl$taxon[fl$contaminant & fl$level == "genus"])

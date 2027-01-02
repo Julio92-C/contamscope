@@ -9,6 +9,7 @@
 #' Scores exactly what the filter scored (its input table, libraries and levels). Classifies each genus by its mean
 #' abundance in samples versus controls as `"sample-enriched"`, `"shared"` or `"control-dominant"`, and tabulates
 #' how many taxa, and what share of sample reads, each decontam threshold would flag, for each method and unit.
+#' The control mean is over the controls that have reads assigned to a genus: an empty control has no composition.
 #'
 #' @param project A `cs_project` after [cs_filter()].
 #' @param thresholds decontam thresholds to tabulate (the configured threshold is always added).
@@ -69,8 +70,8 @@ cs_decontam <- function(project, thresholds = c(0.01, 0.1, 0.5)) {
     # per control, because a control has no patient, and so does rho, because the DNA concentration
     # it correlates against is a property of the library.
     tm <- rowMeans(.by_patient(gt, a, s$patient[match(a, s$sample_code)]))
-    gc <- cs_rel(cs_rank(fo$raw, "genus", fo$controls))
-    cm <- rowMeans(gc)
+    gc <- cs_rank(fo$raw, "genus", fo$controls)
+    cm <- .control_mean(gc)
     gen <- rownames(gt)
     cmv <- ifelse(gen %in% names(cm), cm[gen], 0)
     cl_rows[[id]] <- data.frame(classification = id, genus = gen, sample_mean_pct = 100 * unname(tm),

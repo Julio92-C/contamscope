@@ -7,8 +7,7 @@
   gm <- cs_rank(fo$filt, "genus", a)
   rel <- cs_rel(gm)
   depth <- colSums(fo$filt$counts[, a, drop = FALSE])
-  cm <- if (length(fo$controls)) rowMeans(cs_rel(cs_rank(fo$raw, "genus", fo$controls))) else stats::setNames(numeric(0), character(0))
-  cm[is.nan(cm)] <- 0
+  cm <- .control_mean(cs_rank(fo$raw, "genus", fo$controls))
   zero <- stats::setNames(rep(0, nrow(rel)), rownames(rel))
   groups <- list(); by_group <- list(); top <- list(); beneath <- list(); sets <- list(); rs <- list()
   set.seed(cfg$seed)
