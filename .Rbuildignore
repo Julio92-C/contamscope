@@ -16,3 +16,4 @@ __pycache__
 ^Dockerfile$
 ^\.dockerignore$
 ^docker$
+^CITATION\.cff$
