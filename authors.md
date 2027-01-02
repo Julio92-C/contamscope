@@ -7,7 +7,7 @@
 ## Citation
 
 Source:
-[`inst/CITATION`](https://github.com/Julio92-C/contamscope/blob/main/inst/CITATION)
+[`inst/CITATION`](https://github.com/Julio92-C/contamscope/blob/v0.2.6/inst/CITATION)
 
 Ortega Cambara J (2027). *contamscope: Exploratory Taxonomy and
 Contaminant Assessment for Low-Biomass Microbiome Data*. R package
