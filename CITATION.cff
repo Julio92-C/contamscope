@@ -7,6 +7,10 @@ date-released: "2027-01-02"
 authors:
   - family-names: Ortega Cambara
     given-names: Julio C.
+identifiers:
+  - type: doi
+    value: 10.5281/zenodo.25904986
+    description: All versions (leads to the latest); each release also has its own DOI on Zenodo
 license: MIT
 repository-code: https://github.com/Julio92-C/contamscope
 url: https://julio92-c.github.io/contamscope/
