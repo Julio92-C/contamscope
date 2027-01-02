@@ -99,9 +99,10 @@ cs_palette <- function(project) {
 .cap1 <- function(x) paste0(toupper(substring(x, 1, 1)), substring(x, 2))
 
 # ggplot labels: taxon names italic, "Other" plain, `bold` taxa bold italic
+# (bolditalic, because plotmath draws bold(italic(x)) as plain italic)
 .italic <- function(x, plain = .CS_OTHER_NAME, bold = character(0))
   as.expression(lapply(as.character(x), function(t)
-    if (t %in% plain) t else if (t %in% bold) bquote(bold(italic(.(t)))) else bquote(italic(.(t)))))
+    if (t %in% plain) t else if (t %in% bold) bquote(bolditalic(.(t))) else bquote(italic(.(t)))))
 
 # Colours for the taxa of one figure, in palette order; Other last
 .taxon_colours <- function(taxa, pal) {

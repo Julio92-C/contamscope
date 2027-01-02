@@ -7,6 +7,9 @@
   and the warning now starts with "VERIFICATION SKIPPED" (#13).
 * After a verification that did not run, the report draft warns that its numbers are unchecked. Before, the flag was
   written as `{}` in `findings.json` and the draft gave no warning.
+* Figures 03 and 08 draw the marked genera in bold italic: those flagged by decontam in 03, those enriched over the
+  controls in 08. Before, they looked like the others.
+  The values do not change; redraw existing figures to show the marking (#16).
 * The README says how to choose a version, and what the report draft refuses (#14).
 
 # contamscope 0.2.3
